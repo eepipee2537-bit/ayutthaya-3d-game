@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>เกาะเมืองกรุงศรีอยุธยา - Ayutthaya 3D Open-World Map</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body, html {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Prompt', sans-serif;
+      background: #9fb3c4;
+    }
+    #canvas-container {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+    }
+    .minimap-card {
+      position: fixed; top: 16px; left: 16px; z-index: 10;
+      background: rgba(241, 245, 249, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 8px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      width: 156px;
+    }
+    #minimap-canvas {
+      width: 140px; height: 104px; border-radius: 10px; display: block;
+    }
+    .minimap-label {
+      margin-top: 6px; font-size: 11px; font-weight: 600; color: #334155;
+      text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .title-card {
+      position: fixed; top: 16px; left: 186px; z-index: 10;
+      background: rgba(241, 245, 249, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 11px 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+    }
+    .title-card h1 { font-size: 14.5px; font-weight: 700; color: #1e293b; }
+    .title-card p { font-size: 11px; color: #475569; margin-top: 2px; }
+
+    .time-wheel-hud {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 12;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 6px 14px 6px 8px;
+      display: flex; align-items: center; gap: 11px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.3);
+      color: #f8fafc;
+    }
+    .wheel-dial {
+      position: relative; width: 42px; height: 42px; border-radius: 50%;
+      background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 50%, #1e293b 50%, #0f172a 100%);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
+    }
+    .wheel-rotator {
+      position: absolute; inset: 0;
+      transition: transform 0.12s linear;
+    }
+    .wheel-sun {
+      position: absolute; top: 2px; left: 50%; transform: translateX(-50%);
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #fde047;
+      box-shadow: 0 0 8px #facc15;
+    }
+    .wheel-moon {
+      position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #e2e8f0;
+      box-shadow: 0 0 6px #cbd5e1;
+    }
+    .wheel-center-dot {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 5px; height: 5px; border-radius: 50%; background: #ffffff;
+    }
+    .wheel-weather-label {
+      font-size: 13px; font-weight: 600; color: #ffffff;
+      white-space: nowrap;
+    }
+    .wheel-toggle-btn {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff; border-radius: 999px;
+      padding: 5px 10px; font-family: 'Prompt', sans-serif;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .wheel-toggle-btn:hover { background: rgba(255, 255, 255, 0.28); }
+
+    .top-controls {
+      position: fixed; top: 16px; right: 16px; z-index: 10;
+      display: flex; gap: 10px;
+    }
+    .ctrl-btn {
+      background: rgba(241, 245, 249, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-family: 'Prompt', sans-serif;
+      font-size: 12.5px; font-weight: 600; color: #1e293b;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+      transition: all 0.2s ease;
+    }
+    .ctrl-btn:hover { transform: translateY(-1px); background: #ffffff; }
+    .ctrl-btn.active {
+      background: #1e293b; color: #ffffff; border-color: #1e293b;
+    }
+
+    .nav-dock {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 10;
+      background: rgba(241, 245, 249, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 20px;
+      padding: 8px 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+      max-width: 92vw;
+    }
+    .nav-btn {
+      background: transparent; border: none; border-radius: 12px;
+      padding: 8px 14px;
+      font-family: 'Prompt', sans-serif;
+      font-size: 12.5px; font-weight: 500; color: #334155;
+      cursor: pointer; transition: all 0.2s ease;
+    }
+    .nav-btn:hover { background: rgba(15, 23, 42, 0.08); }
+    .nav-btn.active {
+      background: linear-gradient(135deg, #475569, #334155);
+      color: #ffffff; font-weight: 600;
+      box-shadow: 0 4px 12px rgba(30, 41, 59, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="minimap-card">
+    <canvas id="minimap-canvas" width="140" height="104"></canvas>
+    <div class="minimap-label">📍 พระราชวังโบราณ • สรรเพชญฯ</div>
+  </div>
+
+  <div class="title-card">
+    <h1>กรุงศรีอยุธยา 3D Open-World</h1>
+    <p>สัดส่วนภูมิศาสตร์ Google Maps & พระราชวังหลวง 7 เขต</p>
+  </div>
+
+  <div class="time-wheel-hud" id="time-wheel-hud">
+    <div class="wheel-dial">
+      <div class="wheel-rotator" id="wheel-rotator">
+        <div class="wheel-sun"></div>
+        <div class="wheel-moon"></div>
+      </div>
+      <div class="wheel-center-dot"></div>
+    </div>
+    <div class="wheel-weather-label" id="wheel-weather-text">อากาศแจ่มใส</div>
+    <button id="btn-toggle-daynight" class="wheel-toggle-btn" title="สลับกลางวัน / กลางคืน">สลับเวลา</button>
+  </div>
+
+  <div class="top-controls">
+    <button id="btn-walk-mode" class="ctrl-btn">🚶 โหมดเดินสำรวจ: ปิด</button>
+  </div>
+
+  <div class="nav-dock">
+    <button class="nav-btn active" data-view="palace">🏛️ พระราชวังโบราณ (3 พระที่นั่ง)</button>
+    <button class="nav-btn" data-view="aerial">🗺️ มุมสูงทั่วเกาะเมืองอยุธยา</button>
+    <button class="nav-btn" data-view="mahathat">🛕 บึงพระราม & วัดมหาธาตุ</button>
+    <button class="nav-btn" data-view="chantarakasem">🌺 วังหน้า (จันทรเกษม)</button>
+    <button class="nav-btn" data-view="confluence">⛵ สามแยกเจ้าพระยา-ป่าสัก</button>
+    <button class="nav-btn" data-view="village">🏘️ หมู่บ้านเรือนไทยริมน้ำ</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    window.AyutthayaGame = {
+      THREE: window.THREE,
+      modules: {},
+      colliders: [],
+      animatedObjects: []
+    };
+  </script>
+
+  <!-- โหลดโมดูลฉากทั้ง 6 ส่วนตามลำดับต้นฉบับ -->
+  <script src="js/map.js"></script>
+  <script src="js/cityWall.js"></script>
+  <script src="js/buildings.js"></script>
+  <script src="js/riversideVillage.js"></script>
+  <script src="js/nature.js"></script>
+  <script src="js/characters.js"></script>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const G = window.AyutthayaGame;
+      const { THREE } = G;
+      const container = document.getElementById('canvas-container');
+
+      G.MAP_SCALE = 2.0;
+      G.WORLD_W = 860 * G.MAP_SCALE;
+      G.WORLD_D = 680 * G.MAP_SCALE;
+      const S = G.MAP_SCALE;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xc2b7dc);
+      scene.fog = new THREE.FogExp2(0xd2c2d6, 0.00042);
+      G.scene = scene;
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 4500);
+      G.camera = camera;
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+      if (THREE.ACESFilmicToneMapping) {
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+      }
+      container.appendChild(renderer.domElement);
+      G.renderer = renderer;
+
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0xd2c4e2);
+      const envGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(160, 160),
+        new THREE.MeshBasicMaterial({ color: 0x676238 })
+      );
+      envGround.rotation.x = -Math.PI / 2;
+      envGround.position.y = -10;
+      envScene.add(envGround);
+      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      pmrem.dispose();
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI / 2 - 0.03;
+      controls.minDistance = 12;
+      controls.maxDistance = 1750;
+      G.controls = controls;
+
+      const hemiLight = new THREE.HemisphereLight(0xc2b6e6, 0x6b6a35, 0.92);
+      hemiLight.position.set(0, 420, 0);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xffd28a, 2.25);
+      sunLight.position.set(260 * S, 240 * S, 220 * S);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 40;
+      sunLight.shadow.camera.far = 2200;
+      const d = 420 * S;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0004;
+      sunLight.shadow.normalBias = 0.04;
+      scene.add(sunLight);
+
+      const fillLight = new THREE.DirectionalLight(0x9fb2e8, 0.55);
+      fillLight.position.set(-200 * S, 130 * S, -160 * S);
+      scene.add(fillLight);
+
+      function createDayCloudTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+        grad.addColorStop(0.0, '#6e83c4');
+        grad.addColorStop(0.45, '#b6b1de');
+        grad.addColorStop(0.78, '#e6c8ce');
+        grad.addColorStop(1.0, '#f4e2ce');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        for (let i = 0; i < 48; i++) {
+          const cx = Math.random() * c.width;
+          const cy = 65 + Math.random() * 235;
+          const rad = 42 + Math.random() * 88;
+          const cg = ctx.createRadialGradient(cx, cy, rad * 0.12, cx, cy, rad);
+          cg.addColorStop(0, 'rgba(255, 250, 248, 0.68)');
+          cg.addColorStop(0.55, 'rgba(248, 236, 242, 0.32)');
+          cg.addColorStop(1, 'rgba(248, 236, 242, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function createNightSkyTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+        grad.addColorStop(0.0, '#070c1c');
+        grad.addColorStop(0.55, '#111d3b');
+        grad.addColorStop(1.0, '#223154');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        const tex = new THREE.CanvasTexture(c);
+        if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      const skyRadius = 2100;
+      const skyGeo = new THREE.SphereGeometry(skyRadius, 32, 20);
+
+      const daySkyMat = new THREE.MeshBasicMaterial({
+        map: createDayCloudTexture(),
+        side: THREE.BackSide,
+        depthWrite: false,
+        transparent: true,
+        opacity: 1
+      });
+      const daySkyDome = new THREE.Mesh(skyGeo, daySkyMat);
+      scene.add(daySkyDome);
+
+      const nightSkyMat = new THREE.MeshBasicMaterial({
+        map: createNightSkyTexture(),
+        side: THREE.BackSide,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0
+      });
+      const nightSkyDome = new THREE.Mesh(skyGeo, nightSkyMat);
+      scene.add(nightSkyDome);
+
+      const STAR_COUNT = 1400;
+      const starGeo = new THREE.BufferGeometry();
+      const starPos = new Float32Array(STAR_COUNT * 3);
+      const starBaseSizes = new Float32Array(STAR_COUNT);
+      const starPhases = new Float32Array(STAR_COUNT);
+
+      for (let i = 0; i < STAR_COUNT; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(0.08 + Math.random() * 0.92);
+        const r = skyRadius * 0.92;
+        starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        starPos[i * 3 + 1] = r * Math.cos(phi);
+        starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        starBaseSizes[i] = 1.6 + Math.random() * 2.4;
+        starPhases[i] = Math.random() * Math.PI * 2;
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhases, 1));
+
+      const starMat = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 3.2,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        fog: false
+      });
+      const starPoints = new THREE.Points(starGeo, starMat);
+      starPoints.visible = false;
+      scene.add(starPoints);
+
+      if (G.modules && typeof G.modules.buildMap === 'function') {
+        const mapRes = G.modules.buildMap(G);
+        if (mapRes && mapRes.group) scene.add(mapRes.group);
+      }
+      if (G.modules && typeof G.modules.buildCityWall === 'function') {
+        const cityWallGroup = G.modules.buildCityWall(G);
+        if (cityWallGroup) scene.add(cityWallGroup);
+      }
+      if (G.modules && typeof G.modules.buildBuildings === 'function') {
+        const bGroup = G.modules.buildBuildings(G);
+        if (bGroup) scene.add(bGroup);
+      }
+      if (G.modules && typeof G.modules.buildRiversideVillage === 'function') {
+        const vRes = G.modules.buildRiversideVillage(G);
+        const vGroup = vRes && vRes.group ? vRes.group : vRes;
+        if (vGroup) scene.add(vGroup);
+        if (vRes && vRes.focusPoint) G.villageFocusPoint = vRes.focusPoint;
+      }
+      if (G.modules && typeof G.modules.buildNature === 'function') {
+        const nGroup = G.modules.buildNature(G);
+        if (nGroup) scene.add(nGroup);
+      }
+      if (G.modules && typeof G.modules.buildCharacters === 'function') {
+        const charRes = G.modules.buildCharacters(G);
+        if (charRes && charRes.group) scene.add(charRes.group);
+        if (charRes && charRes.player) G.player = charRes.player;
+      }
+
+      const RAIN_COUNT = 4500;
+      const rainGeo = new THREE.BufferGeometry();
+      const rainPositions = new Float32Array(RAIN_COUNT * 3);
+      for (let i = 0; i < RAIN_COUNT; i++) {
+        rainPositions[i * 3] = (Math.random() - 0.5) * 480;
+        rainPositions[i * 3 + 1] = Math.random() * 200;
+        rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 480;
+      }
+      rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+      const rainMat = new THREE.PointsMaterial({
+        color: 0xdbeafe,
+        size: 1.35,
+        transparent: true,
+        opacity: 0.55
+      });
+      const rainPoints = new THREE.Points(rainGeo, rainMat);
+      rainPoints.visible = false;
+      scene.add(rainPoints);
+
+      const HALF_DAY_SEC = 120;
+      const FULL_DAY_SEC = 240;
+      const RAIN_ROLL_INTERVAL = 300;
+
+      let dayCycleTimer = 0;
+      let rainRollTimer = 0;
+      let twinkleClock = 0;
+      let weatherState = 'clear';
+
+      const wheelRotator = document.getElementById('wheel-rotator');
+      const wheelWeatherText = document.getElementById('wheel-weather-text');
+      const btnToggleDayNight = document.getElementById('btn-toggle-daynight');
+
+      const WEATHER_LABELS = {
+        clear: 'อากาศแจ่มใส',
+        rain: 'ฝนตก',
+        heavy: 'ฝนตกหนัก'
+      };
+
+      function rollWeatherState() {
+        const r = Math.random();
+        if (r < 0.5) weatherState = 'clear';
+        else if (r < 0.8) weatherState = 'rain';
+        else weatherState = 'heavy';
+        if (wheelWeatherText) wheelWeatherText.textContent = WEATHER_LABELS[weatherState];
+      }
+
+      if (btnToggleDayNight) {
+        btnToggleDayNight.addEventListener('click', () => {
+          dayCycleTimer = dayCycleTimer < HALF_DAY_SEC ? HALF_DAY_SEC : 0;
+        });
+      }
+
+      const curFogColor = new THREE.Color(0xd2c2d6);
+      const targetFogColor = new THREE.Color(0xd2c2d6);
+      const curSunColor = new THREE.Color(0xffd28a);
+      const targetSunColor = new THREE.Color(0xffd28a);
+      let curFogDensity = 0.00042;
+      let curSunIntensity = 2.25;
+      let curHemiIntensity = 0.92;
+      let curExposure = 1.08;
+      let curRainIntensity = 0;
+
+      function updateTimeAndWeather(delta) {
+        dayCycleTimer = (dayCycleTimer + delta) % FULL_DAY_SEC;
+        rainRollTimer += delta;
+        twinkleClock += delta;
+
+        if (rainRollTimer >= RAIN_ROLL_INTERVAL) {
+          rainRollTimer %= RAIN_ROLL_INTERVAL;
+          rollWeatherState();
+        }
+
+        const cyclePhase = (dayCycleTimer / FULL_DAY_SEC) * Math.PI * 2;
+        const daylightFactor = Math.max(0, Math.min(1, 0.5 + 0.5 * Math.cos(cyclePhase)));
+        const nightFactor = 1 - daylightFactor;
+
+        const wheelAngle = (dayCycleTimer / FULL_DAY_SEC) * 360;
+        if (wheelRotator) wheelRotator.style.transform = `rotate(${wheelAngle}deg)`;
+
+        daySkyDome.rotation.y += delta * 0.008;
+        nightSkyDome.rotation.y += delta * 0.003;
+        starPoints.rotation.y += delta * 0.003;
+
+        const nightFog = new THREE.Color(0x131d36);
+        const dayClearFog = new THREE.Color(0xd8c6d6);
+        const dayRainFog = new THREE.Color(0x7c8fa3);
+        const dayHeavyFog = new THREE.Color(0x64748b);
+
+        let targetDayFog = dayClearFog;
+        let weatherDarken = 1.0;
+        let targetFog = 0.00042;
+        let targetRain = 0;
+
+        if (weatherState === 'rain') {
+          targetDayFog = dayRainFog;
+          weatherDarken = 0.82;
+          targetFog = 0.00088;
+          targetRain = 0.55;
+        } else if (weatherState === 'heavy') {
+          targetDayFog = dayHeavyFog;
+          weatherDarken = 0.65;
+          targetFog = 0.00125;
+          targetRain = 1.0;
+        }
+
+        targetFogColor.copy(nightFog).lerp(targetDayFog, daylightFactor);
+        targetSunColor.setHex(0x93c5fd).lerp(new THREE.Color(0xffd28a), daylightFactor);
+
+        const targetSunInt = (0.52 + daylightFactor * 1.82) * weatherDarken;
+        const targetHemiInt = (0.45 + daylightFactor * 0.52) * weatherDarken;
+        const targetExp = (0.86 + daylightFactor * 0.24) * (0.88 + 0.12 * weatherDarken);
+
+        const smooth = 1 - Math.exp(-delta * 1.8);
+        curFogColor.lerp(targetFogColor, smooth);
+        curSunColor.lerp(targetSunColor, smooth);
+        curFogDensity += (targetFog - curFogDensity) * smooth;
+        curSunIntensity += (targetSunInt - curSunIntensity) * smooth;
+        curHemiIntensity += (targetHemiInt - curHemiIntensity) * smooth;
+        curExposure += (targetExp - curExposure) * smooth;
+        curRainIntensity += (targetRain - curRainIntensity) * smooth;
+
+        daySkyMat.opacity = daylightFactor * (weatherState === 'clear' ? 1.0 : 0.75);
+        nightSkyMat.opacity = Math.min(1, nightFactor * 1.25);
+
+        const starVisibility = Math.max(0, (nightFactor - 0.28) / 0.72) * (weatherState === 'clear' ? 1.0 : 0.25);
+        starPoints.visible = starVisibility > 0.02;
+        if (starPoints.visible) {
+          const twinklePulse = 0.72 + 0.28 * Math.sin(twinkleClock * 4.5);
+          starMat.opacity = starVisibility * twinklePulse;
+          starMat.size = 2.6 + 1.3 * Math.sin(twinkleClock * 3.2);
+        }
+
+        scene.fog.color.copy(curFogColor);
+        scene.fog.density = curFogDensity;
+        sunLight.color.copy(curSunColor);
+        sunLight.intensity = curSunIntensity;
+        hemiLight.intensity = curHemiIntensity;
+        fillLight.intensity = 0.25 + daylightFactor * 0.35;
+        if (THREE.ACESFilmicToneMapping) renderer.toneMappingExposure = curExposure;
+
+        const rad = (wheelAngle * Math.PI) / 180;
+        sunLight.position.set(
+          Math.cos(rad) * 280 * S,
+          Math.max(75, Math.sin(rad) * 260) * S,
+          210 * S
+        );
+
+        rainPoints.visible = curRainIntensity > 0.03;
+        if (rainPoints.visible) {
+          const activeCount = Math.floor(RAIN_COUNT * Math.min(1, curRainIntensity));
+          rainGeo.setDrawRange(0, activeCount);
+          rainMat.opacity = 0.35 + 0.35 * curRainIntensity;
+          rainMat.size = 1.2 + 0.7 * curRainIntensity;
+
+          const fallSpeed = 165 + curRainIntensity * 145;
+          const windX = 20 + curRainIntensity * 22;
+          const pos = rainGeo.attributes.position;
+          for (let i = 0; i < activeCount; i++) {
+            let x = pos.getX(i) - delta * windX;
+            let y = pos.getY(i) - delta * fallSpeed;
+            let z = pos.getZ(i) + delta * (windX * 0.45);
+            if (y < 0) {
+              x = controls.target.x + (Math.random() - 0.5) * 320;
+              y = controls.target.y + 120 + Math.random() * 80;
+              z = controls.target.z + (Math.random() - 0.5) * 320;
+            }
+            pos.setXYZ(i, x, y, z);
+          }
+          pos.needsUpdate = true;
+        }
+      }
+
+      G.animatedObjects.push((delta) => updateTimeAndWeather(delta));
+
+      function createMinimap() {
+        const mc = document.getElementById('minimap-canvas');
+        if (!mc) return;
+        const ctx = mc.getContext('2d');
+        const w = mc.width, h = mc.height;
+
+        ctx.fillStyle = '#266c7e';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = '#6c7f45';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.14, h * 0.24);
+        ctx.lineTo(w * 0.74, h * 0.20);
+        ctx.lineTo(w * 0.76, h * 0.68);
+        ctx.lineTo(w * 0.56, h * 0.72);
+        ctx.lineTo(w * 0.20, h * 0.80);
+        ctx.lineTo(w * 0.10, h * 0.62);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#c9962e';
+        ctx.fillRect(w * 0.25, h * 0.26, w * 0.20, h * 0.18);
+
+        ctx.fillStyle = '#e63946';
+        ctx.beginPath();
+        ctx.arc(w * 0.34, h * 0.34, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      createMinimap();
+
+      const PALACE_POS = { x: -102 * S, z: -124 * S };
+      const vFocus = G.villageFocusPoint || { x: -30 * S, y: 1.2, z: -18 * S };
+
+      const cameraPresets = {
+        palace: {
+          pos: new THREE.Vector3(PALACE_POS.x + 88, 52, PALACE_POS.z + 96),
+          target: new THREE.Vector3(PALACE_POS.x, 12, PALACE_POS.z)
+        },
+        aerial: {
+          pos: new THREE.Vector3(0, 540, 480),
+          target: new THREE.Vector3(0, 0, -20)
+        },
+        mahathat: {
+          pos: new THREE.Vector3(52 * S + 70, 52, -102 * S + 80),
+          target: new THREE.Vector3(52 * S, 10, -102 * S)
+        },
+        chantarakasem: {
+          pos: new THREE.Vector3(185 * S + 75, 50, -275 * S + 85),
+          target: new THREE.Vector3(185 * S, 8, -275 * S)
+        },
+        confluence: {
+          pos: new THREE.Vector3(250 * S + 95, 65, 230 * S + 110),
+          target: new THREE.Vector3(245 * S, 4, 225 * S)
+        },
+        village: {
+          pos: new THREE.Vector3(vFocus.x + 56, vFocus.y + 30, vFocus.z + 68),
+          target: new THREE.Vector3(vFocus.x, vFocus.y + 5, vFocus.z)
+        }
+      };
+
+      let camAnim = null;
+      function flyToPreset(key) {
+        const p = cameraPresets[key];
+        if (!p) return;
+        camAnim = {
+          startPos: camera.position.clone(),
+          endPos: p.pos.clone(),
+          startTarget: controls.target.clone(),
+          endTarget: p.target.clone(),
+          t: 0
+        };
+      }
+
+      camera.position.copy(cameraPresets.palace.pos);
+      controls.target.copy(cameraPresets.palace.target);
+      controls.update();
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          flyToPreset(btn.dataset.view);
+        });
+      });
+
+      G.isWalkMode = false;
+      const btnWalk = document.getElementById('btn-walk-mode');
+      if (btnWalk) {
+        btnWalk.addEventListener('click', () => {
+          G.isWalkMode = !G.isWalkMode;
+          btnWalk.textContent = G.isWalkMode ? '🚶 โหมดเดินสำรวจ: เปิด (WASD)' : '🚶 โหมดเดินสำรวจ: ปิด';
+          btnWalk.classList.toggle('active', G.isWalkMode);
+          if (G.isWalkMode && G.player) {
+            camAnim = null;
+            camera.position.set(G.player.position.x + 16, G.player.position.y + 8, G.player.position.z + 16);
+            controls.target.set(G.player.position.x, G.player.position.y + 2.2, G.player.position.z);
+          }
+        });
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      if (wheelWeatherText) wheelWeatherText.textContent = WEATHER_LABELS[weatherState];
+      updateTimeAndWeather(0);
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = Math.min(clock.getDelta(), 0.1);
+
+        if (camAnim) {
+          camAnim.t += delta * 1.4;
+          const k = Math.min(1, camAnim.t);
+          const ease = 1 - Math.pow(1 - k, 3);
+          camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+          controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+          if (k >= 1) camAnim = null;
+        }
+
+        for (let i = 0; i < G.animatedObjects.length; i++) {
+          G.animatedObjects[i](delta);
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>วัดพระศรีสรรเพชญ์ - 3D Model</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: #b9ced7; font-family: "Segoe UI", Tahoma, sans-serif; }
+    canvas { display: block; }
+    .title {
+      position: fixed; left: 18px; top: 18px; z-index: 10;
+      color: #263238; background: rgba(255,255,255,.88);
+      border: 1px solid rgba(255,255,255,.9); border-radius: 14px;
+      padding: 10px 14px; box-shadow: 0 8px 24px rgba(35,45,55,.18);
+    }
+    .title strong { display: block; font-size: 16px; }
+    .title span { display: block; margin-top: 2px; font-size: 11px; color: #5d6970; }
+  </style>
+</head>
+<body>
+  <div class="title">
+    <strong>วัดพระศรีสรรเพชญ์</strong>
+    <span>Drag เพื่อหมุน · Mouse wheel เพื่อซูม</span>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xbfd0d8);
+    scene.fog = new THREE.Fog(0xbfd0d8, 280, 780);
+
+    const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 1800);
+    camera.position.set(210, 175, 220);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 12, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 90;
+    controls.maxDistance = 560;
+
+    scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x6f7448, 1.2));
+    const sun = new THREE.DirectionalLight(0xffedbc, 1.8);
+    sun.position.set(-180, 280, 160);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -260;
+    sun.shadow.camera.right = 260;
+    sun.shadow.camera.top = 260;
+    sun.shadow.camera.bottom = -260;
+    scene.add(sun);
+
+    const root = new THREE.Group();
+    root.name = "Wat Phra Si Sanphet";
+    scene.add(root);
+
+    const S = 1;
+    const mat = {
+      plaster: new THREE.MeshStandardMaterial({ color: 0xe9e3d2, roughness: .92 }),
+      plasterDark: new THREE.MeshStandardMaterial({ color: 0xc9bea6, roughness: .94 }),
+      brick: new THREE.MeshStandardMaterial({ color: 0x9e4932, roughness: .82 }),
+      red: new THREE.MeshStandardMaterial({ color: 0x7a2d20, roughness: .72 }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xd7ad55, roughness: .38, metalness: .42 }),
+      roof: new THREE.MeshStandardMaterial({ color: 0x3b4a45, roughness: .68, side: THREE.DoubleSide }),
+      roofRed: new THREE.MeshStandardMaterial({ color: 0x74412f, roughness: .74, side: THREE.DoubleSide }),
+      grass: new THREE.MeshStandardMaterial({ color: 0x718b46, roughness: .96 }),
+      wood: new THREE.MeshStandardMaterial({ color: 0x5c3827, roughness: .9 }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x201712, roughness: .9 })
+    };
+
+    function shadowMesh(mesh) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function box(w, h, d, material, x, y, z, parent = root) {
+      const mesh = shadowMesh(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material));
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function cylinder(rt, rb, h, segments, material, x, y, z, parent = root) {
+      const mesh = shadowMesh(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segments), material));
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function ground() {
+      box(230, 1.2, 330, mat.grass, 0, -0.6, 0);
+    }
+
+    function perimeterWall() {
+      const w = 206, d = 276;
+      const height = 3.2;
+      box(w, height, 1.55, mat.plaster, 0, height / 2, -d / 2);
+      box(w, height, 1.55, mat.plaster, 0, height / 2, d / 2);
+      box(1.55, height, d, mat.plaster, -w / 2, height / 2, 0);
+      box(1.55, height, d, mat.plaster, w / 2, height / 2, 0);
+
+      box(w + 1.2, .32, 2.15, mat.gold, 0, height + .18, -d / 2);
+      box(w + 1.2, .32, 2.15, mat.gold, 0, height + .18, d / 2);
+      box(2.15, .32, d + 1.2, mat.gold, -w / 2, height + .18, 0);
+      box(2.15, .32, d + 1.2, mat.gold, w / 2, height + .18, 0);
+
+      [-70, -28, 28, 70].forEach((z) => {
+        [-w / 2, w / 2].forEach((x) => {
+          cylinder(.7, .9, 1.6, 8, mat.plasterDark, x, 5.7, z);
+        });
+      });
+    }
+
+    function processionalPaths() {
+      box(13, .16, 230, mat.brick, -48, 1.1, 0);
+      box(13, .16, 230, mat.brick, 48, 1.1, 0);
+      box(13, .16, 230, mat.brick, 0, 1.1, 0);
+      box(112, .16, 10, mat.brick, 0, 1.15, -62);
+      box(112, .16, 10, mat.brick, 0, 1.15, 62);
+      box(112, .16, 10, mat.brick, 0, 1.15, 118);
+      box(112, .16, 10, mat.brick, 0, 1.15, -118);
+    }
+
+    function roofMulti(hall, width, depth, baseY, roofH = 4) {
+      [-1, 1].forEach((side) => {
+        const panel = box(width * .55, .22, depth, mat.roof,
+          side * width * .28, baseY + roofH * .5, 0, hall);
+        panel.rotation.z = side * -.55;
+      });
+      box(width * 1.05, .24, depth + 1.2, mat.roofRed, 0, baseY + .05, 0, hall);
+
+      for (let z = -depth * .43; z <= depth * .43; z += 7) {
+        [-1, 1].forEach((side) => {
+          box(.32, .75, .32, mat.gold, side * width * .55, baseY + roofH * .22, z, hall);
+        });
+      }
+    }
+
+    function createThaiHall(x, z, width = 13, depth = 18, height = 7, rotY = 0) {
+      const hall = new THREE.Group();
+      hall.position.set(x, 1.2, z);
+      hall.rotation.y = rotY;
+      root.add(hall);
+
+      box(width + 2.5, 1.0, depth + 2.5, mat.plasterDark, 0, .5, 0, hall);
+      box(width, height, depth, mat.plaster, 0, 1.0 + height / 2, 0, hall);
+
+      box(width + .4, .28, depth + .4, mat.gold, 0, 1.0 + height, 0, hall);
+      for (let wz = -depth * .38; wz <= depth * .38; wz += 5.5) {
+        [-width / 2 - .12, width / 2 + .12].forEach((wx) => {
+          const window = box(1.3, 3.4, .28, mat.dark, wx, 3.7, wz, hall);
+          window.rotation.y = wx > 0 ? Math.PI / 2 : -Math.PI / 2;
+          box(1.75, .22, .38, mat.gold, wx, 5.55, wz, hall);
+        });
+      }
+
+      const door = box(2.3, 4.6, .32, mat.dark, 0, 3.2, depth / 2 + .18, hall);
+      box(2.8, .25, .42, mat.gold, 0, 5.65, depth / 2 + .22, hall);
+
+      roofMulti(hall, width, depth, height + 1.2, 4.2);
+      if (width >= 20) {
+        [-width * .32, width * .32].forEach((sx) => {
+          const smallFinial = new THREE.Mesh(new THREE.ConeGeometry(.35, 2.2, 8), mat.gold);
+          smallFinial.position.set(sx, height + 7.2, 0);
+          hall.add(shadowMesh(smallFinial));
+        });
+      }
+      return hall;
+    }
+
+    function createSpire(scale = 1) {
+      const spire = new THREE.Group();
+      spire.scale.setScalar(scale);
+
+      box(7.0, 1.0, 7.0, mat.plasterDark, 0, .5, 0, spire);
+      box(7.8, .28, 7.8, mat.gold, 0, 1.18, 0, spire);
+
+      let y = 1.4;
+      for (let i = 0; i < 8; i++) {
+        const w = 6.2 - i * .55;
+        const tier = cylinder(w * .52, w * .46, .75, 4, i % 2 ? mat.plaster : mat.plasterDark, 0, y, 0, spire);
+        tier.rotation.y = Math.PI / 4;
+        y += .72;
+        box(w, .16, w, mat.gold, 0, y, 0, spire);
+      }
+      cylinder(.55, 1.2, 3.2, 10, mat.plaster, 0, y + 1.3, 0, spire);
+      y += 3.0;
+      for (let i = 0; i < 5; i++) {
+        cylinder(.3 + i * .02, .7 - i * .08, .42, 10, i % 2 ? mat.gold : mat.plasterDark,
+          0, y + i * .48, 0, spire);
+      }
+      const needle = new THREE.Mesh(new THREE.ConeGeometry(.18, 4.2, 10), mat.gold);
+      needle.position.y = y + 3.2;
+      spire.add(shadowMesh(needle));
+      return spire;
+    }
+
+    function createChedi(x, z, scale = 1) {
+      const c = new THREE.Group();
+      c.position.set(x, 1.2, z);
+      c.scale.setScalar(scale);
+      root.add(c);
+
+      box(11, 1.2, 11, mat.plasterDark, 0, .6, 0, c);
+      box(12, .34, 12, mat.gold, 0, 1.38, 0, c);
+
+      cylinder(4.6, 5.4, 1.2, 12, mat.plasterDark, 0, 2.25, 0, c);
+      cylinder(2.2, 4.8, 9.2, 12, mat.plaster, 0, 7.25, 0, c);
+      cylinder(2.35, 2.35, .32, 12, mat.gold, 0, 12.05, 0, c);
+      cylinder(.6, 1.75, 3.2, 12, mat.plasterDark, 0, 13.8, 0, c);
+
+      let y = 15.5;
+      for (let i = 0; i < 7; i++) {
+        const r = 1.15 - i * .12;
+        cylinder(r * .88, r, .72, 12, i % 2 ? mat.gold : mat.plasterDark,
+          0, y, 0, c);
+        y += .62;
+      }
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(.16, 4.5, 10), mat.gold);
+      tip.position.y = y + 2.1;
+      c.add(shadowMesh(tip));
+      return c;
+    }
+
+    ground();
+    processionalPaths();
+
+    // Three major chedi are aligned on the central north-south axis.
+    createChedi(-4, -68, 1.55);
+    createChedi(-4, -34, 1.78);
+    createChedi(-4, 0, 1.55);
+
+    // Main vihara at the center-right, matching the dominant roof line.
+    createThaiHall(0, 72, 26, 30, 7.0, 0);
+
+    // Dense rows of small ubosot galleries around the inner court.
+    [-112, -92, -72, -52, -32, 86, 106, 126].forEach((z) => {
+      createThaiHall(-72, z, 11, 15, 5.4, 0);
+      createThaiHall(72, z, 11, 15, 5.4, 0);
+    });
+
+
+
+    // Front and rear gate structures
+
+    // Small chedi groups along the outer sides
+    [-112, -82, 82, 112].forEach((z) => {
+      createChedi(-47, z, .42);
+      createChedi(47, z, .42);
+    });
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    (function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    })();
+  </script>
+</body>
+</html>

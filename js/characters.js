@@ -14,7 +14,7 @@ window.AyutthayaGame.modules.buildCharacters = function (G) {
   charGroup.name = 'AyutthayaCharactersAndShips';
 
   const player = new THREE.Group();
-  player.position.set(-110 * S + 42, GROUND_Y, -110 * S);
+  player.position.set(-61 * S, GROUND_Y, -144 * S);
   player.rotation.y = -Math.PI / 2;
 
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9a077, roughness: 0.7 });
@@ -46,6 +46,20 @@ window.AyutthayaGame.modules.buildCharacters = function (G) {
   const keys = {};
   window.addEventListener('keydown', (e) => { keys[e.code] = true; });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  function isOnBridge(x, z) {
+    const bridgeWalks = G.bridgeWalks || [];
+    return bridgeWalks.some((bridge) => {
+      const dx = bridge.x2 - bridge.x1;
+      const dz = bridge.z2 - bridge.z1;
+      const lengthSq = dx * dx + dz * dz;
+      const t = ((x - bridge.x1) * dx + (z - bridge.z1) * dz) / lengthSq;
+      if (t < 0 || t > 1) return false;
+      const nearestX = bridge.x1 + dx * t;
+      const nearestZ = bridge.z1 + dz * t;
+      return Math.hypot(x - nearestX, z - nearestZ) <= bridge.width * 0.5;
+    });
+  }
 
   let walkCycle = 0;
   G.animatedObjects.push((delta) => {
@@ -79,7 +93,8 @@ window.AyutthayaGame.modules.buildCharacters = function (G) {
         }
       }
 
-      if (!blocked && G.isWaterAt && G.isWaterAt(nextX, nextZ, 2)) {
+      if (!blocked && G.isWaterAt && G.isWaterAt(nextX, nextZ, 2) &&
+          !isOnBridge(nextX, nextZ)) {
         blocked = true;
       }
 
@@ -88,7 +103,7 @@ window.AyutthayaGame.modules.buildCharacters = function (G) {
         player.position.z = nextZ;
         G.camera.position.x += move.x * speed * delta;
         G.camera.position.z += move.z * speed * delta;
-        G.controls.target.set(player.position.x, player.position.y + 2.2, player.position.z);
+        G.controls.target.set(player.position.x, GROUND_Y + 2.2, player.position.z);
       }
 
       player.rotation.y = Math.atan2(move.x, move.z);

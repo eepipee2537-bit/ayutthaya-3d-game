@@ -12,7 +12,10 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
   const GROUND_Y = (typeof G.GROUND_Y === 'number') ? G.GROUND_Y : 1.2;
   G.wallWalks = G.wallWalks || [];
   G.wallRamps = G.wallRamps || [];
+  G.bridgeWalks = [];
   G.colliders = G.colliders || [];
+  G.noNatureZones = G.noNatureZones || [];
+  G.cityWallZones = [];
 
   const cityWallGroup = new THREE.Group();
   cityWallGroup.name = 'AyutthayaCityWallPerimeter';
@@ -20,7 +23,112 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
 
   const CITY_WALK_HEIGHT = 3.0;
   const CITY_WALK_WIDTH = 2.5;
+  const CITY_WALL_SEGMENT_OVERLAP = 0.35;
   const BASE_OFFSET_Y = GROUND_Y - 0.12;
+
+  function registerCityWallClearance(x1, z1, x2, z2, clearance) {
+    G.cityWallZones.push({ x1, z1, x2, z2, clearance });
+    G.noNatureZones.push({
+      minX: Math.min(x1, x2) - clearance,
+      maxX: Math.max(x1, x2) + clearance,
+      minZ: Math.min(z1, z2) - clearance,
+      maxZ: Math.max(z1, z2) + clearance
+    });
+  }
+
+  G.isNearCityWall = function (wx, wz, radius = 0) {
+    return G.cityWallZones.some((zone) => {
+      const dx = zone.x2 - zone.x1;
+      const dz = zone.z2 - zone.z1;
+      const lengthSq = dx * dx + dz * dz;
+      const t = lengthSq === 0
+        ? 0
+        : Math.max(0, Math.min(1, ((wx - zone.x1) * dx + (wz - zone.z1) * dz) / lengthSq));
+      const nearestX = zone.x1 + dx * t;
+      const nearestZ = zone.z1 + dz * t;
+      return Math.hypot(wx - nearestX, wz - nearestZ) <= zone.clearance + radius;
+    });
+  };
+  const CITY_GATE = {
+    id: 'south-main',
+    x: 114,
+    z: 134,
+    rotation: 0,
+    scale: 1.25,
+    passageWidth: 7.4,
+    towerWidth: 3.1,
+    towerDepth: 3.5,
+    bridgeEnd: { x: 114, z: 230 }
+  };
+  const CITY_GATES = [
+    CITY_GATE,
+    {
+      id: 'north-west',
+      x: 0,
+      z: -195.2,
+      rotation: 3.1074,
+      scale: 0.9,
+      passageWidth: 7.4,
+      towerWidth: 3.1,
+      towerDepth: 3.5,
+      bridgeEnd: { x: 2, z: -270 }
+    },
+    {
+      id: 'north-east',
+      x: 165,
+      z: -254.1667,
+      rotation: -2.448,
+      scale: 0.9,
+      passageWidth: 7.4,
+      towerWidth: 3.1,
+      towerDepth: 3.5,
+      bridgeEnd: { x: 130, z: -320 }
+    },
+    {
+      id: 'east',
+      x: 210,
+      z: -30,
+      rotation: Math.PI / 2,
+      scale: 0.9,
+      passageWidth: 7.4,
+      towerWidth: 3.1,
+      towerDepth: 3.5,
+      bridgeEnd: { x: 290, z: -30 }
+    },
+    {
+      id: 'west',
+      x: -244,
+      z: 35,
+      rotation: -Math.PI / 2,
+      scale: 0.9,
+      passageWidth: 7.4,
+      towerWidth: 3.1,
+      towerDepth: 3.5,
+      bridgeEnd: { x: -330, z: 35 }
+    },
+    {
+      id: 'south-west',
+      x: -70,
+      z: 223.125,
+      rotation: 0.3588,
+      scale: 0.9,
+      passageWidth: 7.4,
+      towerWidth: 3.1,
+      towerDepth: 3.5,
+      bridgeEnd: { x: -40, z: 295 }
+    },
+    {
+      id: 'south-center',
+      x: 0,
+      z: 190.3125,
+      rotation: 0.5124,
+      scale: 0.9,
+      passageWidth: 7.4,
+      towerWidth: 3.1,
+      towerDepth: 3.5,
+      bridgeEnd: { x: 35, z: 270 }
+    }
+  ];
 
   function createCityWallTextureSet() {
     const s = 256;
@@ -230,6 +338,15 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
     });
 
     cityWallGroup.add(rampGroup);
+    const rampHalfX = Math.sin(angleY) * rLen * 0.5;
+    const rampHalfZ = Math.cos(angleY) * rLen * 0.5;
+    registerCityWallClearance(
+      bx * S - rampHalfX,
+      bz * S - rampHalfZ,
+      bx * S + rampHalfX,
+      bz * S + rampHalfZ,
+      rW * 0.5 + 6
+    );
     G.wallRamps.push({
       x: bx * S,
       y: GROUND_Y,
@@ -249,7 +366,7 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
     const rawLen = Math.hypot(dx, dz);
     if (rawLen < 0.5) return;
 
-    const overlap = 1.3;
+    const overlap = CITY_WALL_SEGMENT_OVERLAP;
     const ux = dx / rawLen;
     const uz = dz / rawLen;
     const sx1 = x1 - ux * overlap;
@@ -307,6 +424,13 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
     }
 
     cityWallGroup.add(seg);
+    registerCityWallClearance(
+      sx1,
+      sz1,
+      sx2,
+      sz2,
+      CITY_WALK_WIDTH * 0.5 + 8
+    );
 
     G.wallWalks.push({
       x1: sx1,
@@ -321,8 +445,9 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
     });
   }
 
-  function createGrandCityGate(bx, bz, rotY, scale = 1.25) {
+  function createGrandCityGate({ id, x: bx, z: bz, rotation: rotY, scale, passageWidth, towerWidth, towerDepth }) {
     const gate = new THREE.Group();
+    gate.name = `CityGate-${id}`;
     const wx = bx * S;
     const wz = bz * S;
     gate.position.set(wx, BASE_OFFSET_Y, wz);
@@ -330,10 +455,10 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
     gate.scale.setScalar(scale);
 
     const footingH = 2.6;
-    const passageW = 7.4;
+    const passageW = passageWidth;
     const archH = 5.4;
-    const towerW = 3.1;
-    const towerD = 3.5;
+    const towerW = towerWidth;
+    const towerD = towerDepth;
 
     const pathMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(passageW * 1.05, 16),
@@ -466,6 +591,11 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
     gate.add(goldTip);
 
     cityWallGroup.add(gate);
+    const gateClearance = Math.hypot(
+      (passageW * 0.5 + towerW) * scale,
+      towerD * 0.5 * scale
+    ) * S + 7;
+    registerCityWallClearance(wx, wz, wx, wz, gateClearance);
 
     const cosR = Math.cos(rotY);
     const sinR = Math.sin(rotY);
@@ -481,47 +611,182 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
     });
   }
 
+  function createCityBridge(gate) {
+    const outwardX = Math.sin(gate.rotation);
+    const outwardZ = Math.cos(gate.rotation);
+    const start = {
+      x: gate.x + outwardX * 3.5,
+      z: gate.z + outwardZ * 3.5
+    };
+    const end = gate.bridgeEnd;
+    const startX = start.x * S;
+    const startZ = start.z * S;
+    const endX = end.x * S;
+    const endZ = end.z * S;
+    const dx = endX - startX;
+    const dz = endZ - startZ;
+    const length = Math.hypot(dx, dz);
+    if (length < 20 * S) return;
+
+    const bridgeWidth = Math.max(6.2, gate.passageWidth * gate.scale * 0.9);
+    const deckY = GROUND_Y + 0.18;
+    const bridge = new THREE.Group();
+    bridge.name = `CityBridge-${gate.id}`;
+    bridge.position.set((startX + endX) * 0.5, deckY, (startZ + endZ) * 0.5);
+    bridge.rotation.y = Math.atan2(dx, dz);
+
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(bridgeWidth, 0.36, length + 0.5),
+      walkwayDeckMat
+    );
+    deck.receiveShadow = true;
+    deck.castShadow = true;
+    bridge.add(deck);
+
+    const railX = bridgeWidth * 0.5 - 0.16;
+    [-1, 1].forEach((side) => {
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 1.0, length),
+        trimMat
+      );
+      rail.position.set(side * railX, 0.62, 0);
+      rail.castShadow = true;
+      rail.receiveShadow = true;
+      bridge.add(rail);
+
+      const postSpacing = 6;
+      const postCount = Math.floor(length / postSpacing);
+      for (let i = 1; i < postCount; i++) {
+        const post = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 1.15, 0.42),
+          cityWallMat
+        );
+        post.position.set(
+          side * railX,
+          0.68,
+          -length * 0.5 + (length * i) / postCount
+        );
+        post.castShadow = true;
+        bridge.add(post);
+      }
+    });
+
+    const lengthBase = length / S;
+    for (let distance = 12; distance < lengthBase - 12; distance += 18) {
+      const t = distance / lengthBase;
+      const worldX = startX + dx * t;
+      const worldZ = startZ + dz * t;
+      if (!G.isWaterAt(worldX, worldZ)) continue;
+
+      const bedY = G.getTerrainHeight(worldX, worldZ);
+      const supportHeight = deckY - bedY;
+      const support = new THREE.Mesh(
+        new THREE.BoxGeometry(1.7, supportHeight, 2.4),
+        cityWallMat
+      );
+      support.position.set(0, (bedY - deckY) * 0.5, -length * 0.5 + distance * S);
+      support.castShadow = true;
+      support.receiveShadow = true;
+      bridge.add(support);
+    }
+
+    cityWallGroup.add(bridge);
+    registerCityWallClearance(
+      startX,
+      startZ,
+      endX,
+      endZ,
+      bridgeWidth * 0.5 + 6
+    );
+    G.bridgeWalks.push({
+      x1: startX,
+      z1: startZ,
+      x2: endX,
+      z2: endZ,
+      width: bridgeWidth - 0.8
+    });
+  }
+
   const islandEdgeWallPts = [
-    [-186, -168],
-    [-85,  -174],
-    [35,   -174],
-    [168,  -212],
-    [186,  -148],
-    [194,  -62],
-    [198,   22],
-    [194,   54],
-    [168,   64],
-    [124,   68],
-    [104,   88],
-    [44,    132],
-    [-35,   168],
-    [-122,  188],
-    [-196,  188],
-    [-228,  156],
-    [-232,  76],
-    [-214,  -4],
-    [-186, -168]
+    [-232, -154],
+    [-190, -180],
+    [-82,  -198],
+    [35,   -194],
+    [130,  -225],
+    [208,  -290],
+    [210,  -220],
+    [210,  -145],
+    [210,   -65],
+    [210,    20],
+    [210,    95],
+    [202,   134],
+    [184,   140],
+    [160,   134],
+    [90,    134],
+    [45,    165],
+    [-35,   210],
+    [-115,  240],
+    [-195,  230],
+    [-236,  184],
+    [-242,  156],
+    [-244,   76],
+    [-244,   -4],
+    [-232, -154]
   ];
 
   for (let i = 0; i < islandEdgeWallPts.length - 1; i++) {
     const [ax, az] = islandEdgeWallPts[i];
     const [bx, bz] = islandEdgeWallPts[i + 1];
     const dist = Math.hypot(bx - ax, bz - az);
-    const steps = Math.max(2, Math.ceil(dist / 16));
+    const edgeDx = bx - ax;
+    const edgeDz = bz - az;
+    const gateCuts = CITY_GATES.map((gate) => {
+      const gateT = ((gate.x - ax) * edgeDx + (gate.z - az) * edgeDz) / (dist * dist);
+      const gateProjectionX = ax + edgeDx * gateT;
+      const gateProjectionZ = az + edgeDz * gateT;
+      if (gateT <= 0 || gateT >= 1 ||
+          Math.hypot(gate.x - gateProjectionX, gate.z - gateProjectionZ) >= 0.01) return null;
 
-    for (let s = 0; s < steps; s++) {
-      const t1 = s / steps;
-      const t2 = (s + 1) / steps;
-      const p1x = ax + (bx - ax) * t1;
-      const p1z = az + (bz - az) * t1;
-      const p2x = ax + (bx - ax) * t2;
-      const p2z = az + (bz - az) * t2;
-      createWalkableCityWallSegment(p1x, p1z, p2x, p2z);
+      const gateHalfWidth =
+        (gate.passageWidth * 0.5 + gate.towerWidth + 0.55) * gate.scale;
+      const gapFraction =
+        (gateHalfWidth + CITY_WALL_SEGMENT_OVERLAP) / (dist * S);
+      return {
+        start: Math.max(0, gateT - gapFraction),
+        end: Math.min(1, gateT + gapFraction)
+      };
+    }).filter(Boolean).sort((a, b) => a.start - b.start);
+
+    let ranges = [[0, 1]];
+    for (const cut of gateCuts) {
+      ranges = ranges.flatMap(([rangeStart, rangeEnd]) => {
+        if (cut.end <= rangeStart || cut.start >= rangeEnd) return [[rangeStart, rangeEnd]];
+        const remaining = [];
+        if (cut.start > rangeStart) remaining.push([rangeStart, cut.start]);
+        if (cut.end < rangeEnd) remaining.push([cut.end, rangeEnd]);
+        return remaining;
+      });
+    }
+
+    for (const [rangeStart, rangeEnd] of ranges) {
+      if (rangeEnd <= rangeStart) continue;
+      const sectionLength = dist * (rangeEnd - rangeStart);
+      const steps = Math.max(2, Math.ceil(sectionLength / 16));
+
+      for (let s = 0; s < steps; s++) {
+        const t1 = rangeStart + (rangeEnd - rangeStart) * s / steps;
+        const t2 = rangeStart + (rangeEnd - rangeStart) * (s + 1) / steps;
+        const p1x = ax + edgeDx * t1;
+        const p1z = az + edgeDz * t1;
+        const p2x = ax + edgeDx * t2;
+        const p2z = az + edgeDz * t2;
+        createWalkableCityWallSegment(p1x, p1z, p2x, p2z);
+      }
     }
 
     createCityFortBastion(ax, az, 1.0);
 
-    if (dist > 45) {
+    if (dist > 45 && gateCuts.length === 0) {
       const mx = (ax + bx) * 0.5;
       const mz = (az + bz) * 0.5;
       const segAng = Math.atan2((bx - ax) * S, (bz - az) * S);
@@ -529,7 +794,10 @@ window.AyutthayaGame.modules.buildCityWall = function (G) {
     }
   }
 
-  createGrandCityGate(114, 78, -0.78, 1.25);
+  CITY_GATES.forEach((gate) => {
+    createGrandCityGate(gate);
+    createCityBridge(gate);
+  });
 
   return cityWallGroup;
 };

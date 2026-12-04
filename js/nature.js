@@ -22,6 +22,12 @@ window.AyutthayaGame.modules.buildNature = function (G) {
     return bx >= -183 && bx <= -32 && bz >= -165 && bz <= -39;
   }
 
+  function isInsideCommunity(wx, wz) {
+    return (G.noNatureZones || []).some((zone) =>
+      wx >= zone.minX && wx <= zone.maxX && wz >= zone.minZ && wz <= zone.maxZ
+    );
+  }
+
   const treeCount = 1300;
   const trunkGeo = new THREE.CylinderGeometry(0.28, 0.52, 3.6, 6);
   const canopyGeo = new THREE.DodecahedronGeometry(2.7, 0);
@@ -56,6 +62,7 @@ window.AyutthayaGame.modules.buildNature = function (G) {
   specialTrees.forEach(([bx, bz], idx) => {
     const tx = bx * S;
     const tz = bz * S;
+    if (isInsideCommunity(tx, tz)) return;
     const sc = 1.15;
     dummy.position.set(tx, GROUND_Y + 1.8 * sc, tz);
     dummy.rotation.y = idx * 0.8;
@@ -77,8 +84,9 @@ window.AyutthayaGame.modules.buildNature = function (G) {
 
     const inPalace = isInsideRoyalPalace(tx, tz);
     const inWater = G.isWaterAt ? G.isWaterAt(tx, tz, 6) : false;
+    const inCommunity = isInsideCommunity(tx, tz);
 
-    if (!inPalace && !inWater) {
+    if (!inPalace && !inWater && !inCommunity) {
       const sc = 0.85 + Math.random() * 0.95;
       dummy.position.set(tx, GROUND_Y + 1.8 * sc, tz);
       dummy.rotation.y = Math.random() * Math.PI * 2;
@@ -115,8 +123,9 @@ window.AyutthayaGame.modules.buildNature = function (G) {
     const tz = (Math.random() - 0.5) * spanZ;
     const inPalace = isInsideRoyalPalace(tx, tz);
     const inWater = G.isWaterAt ? G.isWaterAt(tx, tz, 6) : false;
+    const inCommunity = isInsideCommunity(tx, tz);
 
-    if (!inPalace && !inWater) {
+    if (!inPalace && !inWater && !inCommunity) {
       const sc = 0.85 + Math.random() * 0.5;
       dummy.position.set(tx, GROUND_Y + 4.75 * sc, tz);
       dummy.rotation.set((Math.random() - 0.5) * 0.08, Math.random() * Math.PI, (Math.random() - 0.5) * 0.08);
@@ -155,8 +164,9 @@ window.AyutthayaGame.modules.buildNature = function (G) {
 
     const inPalace = isInsideRoyalPalace(gx, gz);
     const inWater = G.isWaterAt ? G.isWaterAt(gx, gz, 3) : false;
+    const inCommunity = isInsideCommunity(gx, gz);
 
-    if (!inPalace && !inWater) {
+    if (!inPalace && !inWater && !inCommunity) {
       const sc = 0.7 + Math.random() * 1.1;
       dummy.position.set(gx, GROUND_Y + 0.3 * sc, gz);
       dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);

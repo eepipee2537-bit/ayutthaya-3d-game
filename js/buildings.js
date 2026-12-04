@@ -491,11 +491,15 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
     return new THREE.Mesh(geo, mat);
   }
 
-  function createSlopedGableRoof(halfW, length, roofH, trimH = 0.22) {
+  function createSlopedGableRoof(halfW, length, roofH, trimH = 0.22, palette = {}) {
     const g = new THREE.Group();
     const hw = halfW + 0.45;
     const slopeLen = Math.hypot(hw, roofH);
     const tilt = Math.atan2(roofH, hw);
+    const roofMaterial = palette.roof || matGreenRoof;
+    const eaveMaterial = palette.eave || matVermilion;
+    const ornamentMaterial = palette.ornament || matGoldBright;
+    const gableMaterial = palette.gable || matPlaster;
 
     const tileRibSpacing = 1.3;
     const ribCount = Math.max(2, Math.floor(length / tileRibSpacing));
@@ -503,25 +507,25 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
     ribGeo.rotateZ(Math.PI / 2);
 
     [-1, 1].forEach((side) => {
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.24, length), matGreenRoof);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.24, length), roofMaterial);
       panel.position.set(side * (hw * 0.5), roofH * 0.5, 0);
       panel.rotation.z = -side * tilt;
       g.add(panel);
 
       for (let rIdx = 0; rIdx <= ribCount; rIdx++) {
         const rz = -length * 0.46 + (rIdx / ribCount) * (length * 0.92);
-        const rib = new THREE.Mesh(ribGeo, matGreenRoof);
+        const rib = new THREE.Mesh(ribGeo, roofMaterial);
         rib.position.set(side * (hw * 0.5), roofH * 0.5 + 0.14, rz);
         rib.rotation.z = -side * tilt;
         g.add(rib);
       }
 
-      const eaveTrim = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.1, trimH, length + 0.18), matVermilion);
+      const eaveTrim = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.1, trimH, length + 0.18), eaveMaterial);
       eaveTrim.position.set(side * (hw * 0.52), roofH * 0.5 - 0.16, 0);
       eaveTrim.rotation.z = -side * tilt;
       g.add(eaveTrim);
 
-      const goldEdge = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.16, 0.14, length + 0.24), matGoldBright);
+      const goldEdge = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.16, 0.14, length + 0.24), ornamentMaterial);
       goldEdge.position.set(side * (hw * 0.53), roofH * 0.5 - 0.28, 0);
       goldEdge.rotation.z = -side * tilt;
       g.add(goldEdge);
@@ -532,7 +536,7 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
         const sx = side * (hw * 0.52) + frac * slopeLen * Math.cos(-side * tilt);
         const sy = roofH * 0.5 - 0.24 + frac * slopeLen * Math.sin(-side * tilt);
         [-1, 1].forEach((endZ) => {
-          const spk = new THREE.Mesh(sharedSmallFlameGeo, matGoldBright);
+          const spk = new THREE.Mesh(sharedSmallFlameGeo, ornamentMaterial);
           spk.position.set(sx, sy, endZ * (length * 0.5 + 0.06));
           spk.rotation.z = -side * 0.35;
           g.add(spk);
@@ -540,30 +544,30 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
       }
 
       [-1, 1].forEach((dirZ) => {
-        const chofa = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.45, 6), matGoldBright);
+        const chofa = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.45, 6), ornamentMaterial);
         chofa.position.set(side * (hw - 0.12), -0.05, dirZ * (length * 0.5 + 0.1));
         chofa.rotation.x = dirZ * 0.2;
         g.add(chofa);
       });
     });
 
-    const ridgeBar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, length + 0.18), matGoldBright);
+    const ridgeBar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, length + 0.18), ornamentMaterial);
     ridgeBar.position.set(0, roofH + 0.05, 0);
     g.add(ridgeBar);
 
     const lamYongCount = Math.max(5, Math.floor(length / 2.4));
     for (let i = 1; i < lamYongCount; i++) {
       const lz = -length * 0.5 + (i / lamYongCount) * length;
-      const spike = new THREE.Mesh(sharedFlameGeo, matGoldBright);
+      const spike = new THREE.Mesh(sharedFlameGeo, ornamentMaterial);
       spike.position.set(0, roofH + 0.58, lz);
       g.add(spike);
     }
 
-    const frontGable = createGableEndWall(halfW, roofH, 0.35, matPlaster);
+    const frontGable = createGableEndWall(halfW, roofH, 0.35, gableMaterial);
     frontGable.position.set(0, 0, length * 0.5 - 0.35);
     g.add(frontGable);
 
-    const backGable = createGableEndWall(halfW, roofH, 0.35, matPlaster);
+    const backGable = createGableEndWall(halfW, roofH, 0.35, gableMaterial);
     backGable.position.set(0, 0, -length * 0.5);
     g.add(backGable);
 
@@ -653,7 +657,7 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
     return g;
   }
 
-  function createTerracePavilion(px, py, pz, rotY = 0, scale = 1.0) {
+  function createTerracePavilion(px, py, pz, rotY = 0, scale = 1.0, palette = {}) {
     const pav = new THREE.Group();
     pav.position.set(px, py, pz);
     pav.rotation.y = rotY;
@@ -668,12 +672,12 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
       [-2.2,  1.5], [0,  1.5], [2.2,  1.5]
     ];
     colPositions.forEach(([cx, cz]) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 2.7, 10), matPlasterTrim);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 2.7, 10), palette.column || matPlasterTrim);
       col.position.set(cx, 0.65 + 1.35, cz);
       pav.add(col);
     });
 
-    const roof = createGableRoofBlock(6.4, 5.2, 2.7, matPavilionRoof);
+    const roof = createGableRoofBlock(6.4, 5.2, 2.7, palette.roof || matPavilionRoof);
     roof.position.y = 3.35;
     pav.add(roof);
 
@@ -812,7 +816,7 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
     const PLINTH_H = 2.45;
     const WALL_H = 7.4;
 
-    const courtW = 44;
+    const courtW = 36;
     const courtD = 76;
     palaceRoot.add(createSteppedBase(courtW, courtD, COURT_H, 0, 0, 0));
 
@@ -905,73 +909,57 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
       });
     });
 
-    const sidePorch = new THREE.Group();
-    sidePorch.position.set(6.2, COURT_H + PLINTH_H, 0);
-    sidePorch.add(createSteppedBase(4.2, 9.6, 1.15, 0, 0, 0));
+    const doorY = COURT_H + PLINTH_H + 1.3;
+    const frontDoor = createPrasatWindow(true);
+    frontDoor.position.set(0, doorY, 22.05);
+    frontDoor.scale.set(1.12, 1.08, 1);
+    palaceRoot.add(frontDoor);
 
-    [[-1.6, -4.0], [0, -4.0], [1.6, -4.0], [-1.6, 4.0], [0, 4.0], [1.6, 4.0]].forEach(([cx, cz]) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.5, 12), matPlasterTrim);
-      col.position.set(cx, 1.15 + 2.75, cz);
-      sidePorch.add(col);
-    });
-
-    const sidePorchRoof = createSlopedGableRoof(2.5, 10.2, 2.9, 0.22);
-    sidePorchRoof.rotation.y = Math.PI / 2;
-    sidePorchRoof.position.set(0, 6.6, 0);
-    sidePorch.add(sidePorchRoof);
-    palaceRoot.add(sidePorch);
-
-    const frontPorch = new THREE.Group();
-    frontPorch.position.set(0, COURT_H + PLINTH_H, 23.2);
-    frontPorch.add(createSteppedBase(7.6, 3.6, 1.1, 0, 0, 0));
-    [[-3.1, 1.2], [3.1, 1.2], [-3.1, -1.2], [3.1, -1.2]].forEach(([cx, cz]) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 5.2, 12), matPlasterTrim);
-      col.position.set(cx, 1.1 + 2.6, cz);
-      frontPorch.add(col);
-    });
-    const frontPorchRoof = createSlopedGableRoof(4.2, 4.2, 2.7, 0.2);
-    frontPorchRoof.position.set(0, 6.25, 0);
-    frontPorch.add(frontPorchRoof);
-    palaceRoot.add(frontPorch);
-
-    const backPorch = frontPorch.clone();
-    backPorch.position.z = -23.2;
-    backPorch.rotation.y = Math.PI;
-    palaceRoot.add(backPorch);
+    const backDoor = createPrasatWindow(true);
+    backDoor.position.set(0, doorY, -22.05);
+    backDoor.rotation.y = Math.PI;
+    backDoor.scale.set(1.12, 1.08, 1);
+    palaceRoot.add(backDoor);
 
     const roofBaseY = COURT_H + PLINTH_H + WALL_H - 0.1;
 
-    const lowerTierRoof = createSlopedGableRoof(6.2, 45.2, 3.4, 0.24);
+    const sanphetRoofStyle = {
+      roof: matGreenRoof.clone(),
+      eave: matVermilion.clone(),
+      ornament: matGoldBright.clone(),
+      gable: matPlaster.clone()
+    };
+    sanphetRoofStyle.roof.color.set(0x6f7f85);
+    sanphetRoofStyle.eave.color.set(0x743629);
+    sanphetRoofStyle.ornament.color.set(0xd1a84e);
+    sanphetRoofStyle.gable.color.set(0xd8d1c2);
+
+    const lowerTierRoof = createSlopedGableRoof(6.2, 45.2, 3.4, 0.24, sanphetRoofStyle);
     lowerTierRoof.position.set(0, roofBaseY - 1.1, 0);
     palaceRoot.add(lowerTierRoof);
 
-    const midTierRoof = createSlopedGableRoof(5.7, 43.4, 3.8, 0.24);
+    const midTierRoof = createSlopedGableRoof(5.7, 43.4, 3.8, 0.24, sanphetRoofStyle);
     midTierRoof.position.set(0, roofBaseY - 0.35, 0);
     palaceRoot.add(midTierRoof);
 
-    const mainRoof = createSlopedGableRoof(5.2, 41.6, 4.3, 0.24);
+    const mainRoof = createSlopedGableRoof(5.2, 41.6, 4.3, 0.24, sanphetRoofStyle);
     mainRoof.position.set(0, roofBaseY + 0.45, 0);
     palaceRoot.add(mainRoof);
 
-    const crossRoof = createSlopedGableRoof(6.4, 15.6, 4.2, 0.22);
+    const crossRoof = createSlopedGableRoof(6.4, 15.6, 4.2, 0.22, sanphetRoofStyle);
     crossRoof.rotation.y = Math.PI / 2;
     crossRoof.position.set(0, roofBaseY + 0.15, 0);
     palaceRoot.add(crossRoof);
 
-    const spire = createSpireTower(1.32);
-    spire.position.set(0, roofBaseY + 4.1, 0);
-    palaceRoot.add(spire);
+    const mainSpire = createSpireTower(1.52);
+    mainSpire.position.set(0, roofBaseY + 1.8, 0);
+    palaceRoot.add(mainSpire);
 
-    [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]].forEach(([sx, sz]) => {
-      const subSpire = createSpireTower(0.42);
-      subSpire.position.set(sx, roofBaseY + 3.2, sz);
+    [-3.1, 3.1].forEach((sz) => {
+      const subSpire = createSpireTower(0.68);
+      subSpire.position.set(0, roofBaseY + 1.25, sz);
       palaceRoot.add(subSpire);
     });
-
-    palaceRoot.add(createTerracePavilion(-15.5, COURT_H, 27.5, 0, 1.05));
-    palaceRoot.add(createTerracePavilion(15.5, COURT_H, 27.5, 0, 1.05));
-    palaceRoot.add(createTerracePavilion(-15.5, COURT_H, -27.5, Math.PI, 1.05));
-    palaceRoot.add(createTerracePavilion(15.5, COURT_H, -27.5, Math.PI, 1.05));
 
     palaceRoot.traverse((child) => { if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; } });
     buildingsRoot.add(palaceRoot);
@@ -979,6 +967,38 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
   }
 
   function buildWihanSomdet(wx, wz) {
+    const wihanMaterials = {
+      wall: matGoldWall.clone(),
+      roof: matGreenRoof.clone(),
+      bronze: matGold.clone(),
+      gold: matGoldBright.clone(),
+      red: matVermilion.clone(),
+      band: matCrimsonBand.clone(),
+      pavilionRoof: matPavilionRoof.clone()
+    };
+    wihanMaterials.wall.color.set(0x9a8058);
+    wihanMaterials.roof.color.set(0xa49a80);
+    wihanMaterials.bronze.color.set(0x79552f);
+    wihanMaterials.bronze.roughness = 0.72;
+    wihanMaterials.bronze.metalness = 0.32;
+    wihanMaterials.gold.color.set(0xd5a14a);
+    wihanMaterials.gold.roughness = 0.4;
+    wihanMaterials.gold.metalness = 0.45;
+    wihanMaterials.red.color.set(0x76271c);
+    wihanMaterials.band.color.set(0x5b1d17);
+    wihanMaterials.pavilionRoof.color.set(0xb17a4f);
+
+    const wihanRoofStyle = {
+      roof: wihanMaterials.roof,
+      eave: wihanMaterials.red,
+      ornament: wihanMaterials.gold,
+      gable: wihanMaterials.wall
+    };
+    const wihanPavilionStyle = {
+      column: wihanMaterials.bronze,
+      roof: wihanMaterials.pavilionRoof
+    };
+
     const root = new THREE.Group();
     root.position.set(wx, GROUND_Y, wz);
     root.rotation.y = Math.PI / 2;
@@ -988,7 +1008,7 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
     const PLINTH_H = 2.55;
     const WALL_H = 7.6;
 
-    const courtW = 42;
+    const courtW = 34;
     const courtD = 72;
     root.add(createSteppedBase(courtW, courtD, COURT_H, 0, 0, 0));
 
@@ -1081,55 +1101,21 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
       });
     });
 
-    const sidePorch = new THREE.Group();
-    sidePorch.position.set(5.9, COURT_H + PLINTH_H, 0);
-    sidePorch.add(createSteppedBase(4.2, 9.8, 1.15, 0, 0, 0));
-
-    [[-1.6, -4.1], [0, -4.1], [1.6, -4.1], [-1.6, 4.1], [0, 4.1], [1.6, 4.1]].forEach(([cx, cz]) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.5, 12), matGold);
-      col.position.set(cx, 1.15 + 2.75, cz);
-      sidePorch.add(col);
-    });
-
-    const sidePorchRoof = createSlopedGableRoof(2.5, 10.4, 2.9, 0.22);
-    sidePorchRoof.rotation.y = Math.PI / 2;
-    sidePorchRoof.position.set(0, 6.6, 0);
-    sidePorch.add(sidePorchRoof);
-    root.add(sidePorch);
-
-    const endPorchFront = new THREE.Group();
-    endPorchFront.position.set(0, COURT_H + PLINTH_H, 22.4);
-    endPorchFront.add(createSteppedBase(8.2, 4.2, 1.15, 0, 0, 0));
-    [[-3.4, 1.5], [-1.1, 1.5], [1.1, 1.5], [3.4, 1.5], [-3.4, -1.5], [3.4, -1.5]].forEach(([cx, cz]) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.5, 12), matGold);
-      col.position.set(cx, 1.15 + 2.75, cz);
-      endPorchFront.add(col);
-    });
-    const endPorchRoofFront = createSlopedGableRoof(4.6, 4.8, 2.9, 0.22);
-    endPorchRoofFront.position.set(0, 6.6, 0);
-    endPorchFront.add(endPorchRoofFront);
-    root.add(endPorchFront);
-
-    const endPorchBack = endPorchFront.clone();
-    endPorchBack.position.z = -22.4;
-    endPorchBack.rotation.y = Math.PI;
-    root.add(endPorchBack);
-
     const roofBaseY = COURT_H + PLINTH_H + WALL_H - 0.1;
 
-    const lowerRoof = createSlopedGableRoof(6.0, 43.2, 3.3, 0.24);
+    const lowerRoof = createSlopedGableRoof(6.0, 43.2, 3.3, 0.24, wihanRoofStyle);
     lowerRoof.position.set(0, roofBaseY - 1.1, 0);
     root.add(lowerRoof);
 
-    const midRoof = createSlopedGableRoof(5.5, 41.4, 3.7, 0.24);
+    const midRoof = createSlopedGableRoof(5.5, 41.4, 3.7, 0.24, wihanRoofStyle);
     midRoof.position.set(0, roofBaseY - 0.35, 0);
     root.add(midRoof);
 
-    const topRoof = createSlopedGableRoof(5.0, 39.6, 4.2, 0.24);
+    const topRoof = createSlopedGableRoof(5.0, 39.6, 4.2, 0.24, wihanRoofStyle);
     topRoof.position.set(0, roofBaseY + 0.45, 0);
     root.add(topRoof);
 
-    const crossRoof = createSlopedGableRoof(6.2, 15.0, 4.1, 0.22);
+    const crossRoof = createSlopedGableRoof(6.2, 15.0, 4.1, 0.22, wihanRoofStyle);
     crossRoof.rotation.y = Math.PI / 2;
     crossRoof.position.set(0, roofBaseY + 0.15, 0);
     root.add(crossRoof);
@@ -1148,18 +1134,303 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
       root.add(subPrang);
     });
 
-    root.add(createTerracePavilion(-14.8, COURT_H, 26.0, 0, 1.05));
-    root.add(createTerracePavilion(14.8, COURT_H, 26.0, 0, 1.05));
-    root.add(createTerracePavilion(-14.8, COURT_H, -26.0, Math.PI, 1.05));
-    root.add(createTerracePavilion(14.8, COURT_H, -26.0, Math.PI, 1.05));
-
-    root.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    const wihanMaterialOverrides = new Map([
+      [matGoldWall, wihanMaterials.wall],
+      [matGreenRoof, wihanMaterials.roof],
+      [matGold, wihanMaterials.bronze],
+      [matGoldBright, wihanMaterials.gold],
+      [matVermilion, wihanMaterials.red],
+      [matCrimsonBand, wihanMaterials.band]
+    ]);
+    root.traverse((c) => {
+      if (!c.isMesh) return;
+      const applyWihanMaterial = (material) => wihanMaterialOverrides.get(material) || material;
+      c.material = Array.isArray(c.material)
+        ? c.material.map(applyWihanMaterial)
+        : applyWihanMaterial(c.material);
+      c.castShadow = true;
+      c.receiveShadow = true;
+    });
     buildingsRoot.add(root);
     G.colliders.push({ minX: wx - 34, maxX: wx + 34, minZ: wz - 17, maxZ: wz + 17 });
   }
 
+  function buildWatPhraSiSanphetGround(bx, bz) {
+    const wx = bx * S;
+    const wz = bz * S;
+    const wat = new THREE.Group();
+    wat.name = 'WatPhraSiSanphetGround';
+    wat.position.set(wx, GROUND_Y, wz);
+    wat.rotation.y = Math.PI / 2;
+    wat.scale.setScalar(0.32);
+
+    const brickMat = matPavilionRoof.clone();
+    brickMat.color.set(0x9b4932);
+    const plasterMat = matPlaster.clone();
+    const trimMat = matGoldBright.clone();
+    trimMat.color.set(0xd1a84e);
+    const brickRoofMat = matPavilionRoof.clone();
+    brickRoofMat.color.set(0x8f3a2a);
+
+    function addHall(px, pz, width, depth, height) {
+      const hall = new THREE.Group();
+      hall.position.set(px, 0.16, pz);
+      hall.add(createSteppedBase(width + 1.8, depth + 1.8, 1.0));
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), plasterMat);
+      body.position.y = 1.0 + height * 0.5;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      hall.add(body);
+
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(width + 0.28, 0.26, depth + 0.28), trimMat);
+      trim.position.y = 1.0 + height;
+      hall.add(trim);
+
+      const door = createPrasatWindow(true);
+      door.position.set(0, 2.05, depth * 0.5 + 0.12);
+      door.scale.set(1.65, 1.45, 1.65);
+      hall.add(door);
+
+      [-1, 1].forEach((side) => {
+        const doorPost = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 6.2, 0.48),
+          matGold
+        );
+        doorPost.position.set(side * (width * 0.16), 4.1, depth * 0.5 + 0.34);
+        hall.add(doorPost);
+      });
+
+      const doorLintel = new THREE.Mesh(
+        new THREE.BoxGeometry(width * 0.38, 0.48, 0.52),
+        matGoldBright
+      );
+      doorLintel.position.set(0, 7.15, depth * 0.5 + 0.34);
+      hall.add(doorLintel);
+
+      [-depth * 0.34, 0, depth * 0.34].forEach((wz) => {
+        [-width * 0.5 - 0.12, width * 0.5 + 0.12].forEach((wx) => {
+          const windowWidth = Math.max(2.2, width * 0.20);
+          const windowHeight = Math.max(4.6, height * 0.52);
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(windowWidth, windowHeight, 0.38), matGold);
+          frame.position.set(wx, 1.2 + windowHeight * 0.5, wz);
+          frame.rotation.y = wx > 0 ? Math.PI / 2 : -Math.PI / 2;
+          hall.add(frame);
+
+          const panel = new THREE.Mesh(
+            new THREE.BoxGeometry(windowWidth * 0.68, windowHeight * 0.78, 0.44),
+            matDarkArch
+          );
+          panel.position.set(wx, 1.2 + windowHeight * 0.5, wz);
+          panel.rotation.y = wx > 0 ? Math.PI / 2 : -Math.PI / 2;
+          hall.add(panel);
+
+          const topTrim = new THREE.Mesh(
+            new THREE.BoxGeometry(windowWidth + 0.55, 0.34, 0.52),
+            matGoldBright
+          );
+          topTrim.position.set(wx, 1.2 + windowHeight + 0.14, wz);
+          topTrim.rotation.y = wx > 0 ? Math.PI / 2 : -Math.PI / 2;
+          hall.add(topTrim);
+        });
+      });
+
+      const lower = createSlopedGableRoof(width * 0.58, depth * 1.1, 4.2, 0.22, { roof: brickRoofMat });
+      lower.position.y = height + 1.05;
+      hall.add(lower);
+      const upper = createSlopedGableRoof(width * 0.48, depth * 0.9, 3.8, 0.20, { roof: brickRoofMat });
+      upper.position.y = height + 4.05;
+      hall.add(upper);
+
+      wat.add(hall);
+      return hall;
+    }
+
+    function addChedi(px, pz, scale = 1) {
+      const chedi = new THREE.Group();
+      chedi.position.set(px, 0.16, pz);
+      chedi.scale.setScalar(scale);
+
+      const goldChedi = matGold;
+      const goldBright = matGoldBright;
+      const ivory = matPlaster.clone();
+      ivory.color.set(0xf0eddf);
+      ivory.roughness = 0.88;
+
+      [
+        { w: 15.2, h: 1.4, y: 0.7 },
+        { w: 13.4, h: 1.0, y: 1.9 },
+        { w: 11.8, h: 0.85, y: 2.82 },
+        { w: 10.2, h: 0.72, y: 3.60 }
+      ].forEach((tier) => {
+        const base = new THREE.Mesh(
+          new THREE.BoxGeometry(tier.w, tier.h, tier.w),
+          ivory
+        );
+        base.position.y = tier.y;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        chedi.add(base);
+        const rim = new THREE.Mesh(
+          new THREE.BoxGeometry(tier.w + 0.32, 0.18, tier.w + 0.32),
+          matGoldBright
+        );
+        rim.position.y = tier.y + tier.h * 0.5;
+        chedi.add(rim);
+      });
+
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const pavilion = new THREE.Group();
+        pavilion.position.set(sx * 5.2, 4.05, sz * 5.2);
+
+        const altar = new THREE.Mesh(
+          new THREE.BoxGeometry(3.2, 2.1, 3.2),
+          ivory
+        );
+        altar.castShadow = true;
+        pavilion.add(altar);
+
+        const eave = new THREE.Mesh(
+          new THREE.BoxGeometry(4.0, 0.28, 4.0),
+          goldBright
+        );
+        eave.position.y = 1.55;
+        pavilion.add(eave);
+
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(2.55, 1.7, 4),
+          goldChedi
+        );
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 2.75;
+        pavilion.add(roof);
+        chedi.add(pavilion);
+      });
+
+      const bellBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.25, 6.1, 8.6, 16),
+        goldChedi
+      );
+      bellBody.position.y = 8.9;
+      bellBody.castShadow = true;
+      bellBody.receiveShadow = true;
+      chedi.add(bellBody);
+
+      const bellLowerRim = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.28, 6.28, 0.38, 16),
+        goldBright
+      );
+      bellLowerRim.position.y = 4.72;
+      chedi.add(bellLowerRim);
+
+      const bellUpperRim = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.32, 4.32, 0.32, 16),
+        goldBright
+      );
+      bellUpperRim.position.y = 13.18;
+      chedi.add(bellUpperRim);
+
+      const shoulder = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.25, 3.65, 2.2, 16),
+        goldChedi
+      );
+      shoulder.position.y = 14.45;
+      chedi.add(shoulder);
+
+      const neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.72, 1.95, 3.2, 16),
+        goldChedi
+      );
+      neck.position.y = 17.05;
+      chedi.add(neck);
+
+      const finialBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.75, 2.15, 1.15, 16),
+        goldBright
+      );
+      finialBase.position.y = 19.05;
+      chedi.add(finialBase);
+
+      let finialY = 19.75;
+      for (let i = 0; i < 22; i++) {
+        const t = i / 21;
+        const radius = 1.58 * (1 - t) + 0.12;
+        const ringHeight = i < 5 ? 0.42 : 0.34;
+        const ring = new THREE.Mesh(
+          new THREE.CylinderGeometry(
+            Math.max(0.12, radius * 0.82),
+            Math.max(0.14, radius),
+            ringHeight,
+            16
+          ),
+          i % 3 === 0 ? goldBright : goldChedi
+        );
+        ring.position.y = finialY;
+        chedi.add(ring);
+        finialY += ringHeight * 0.90;
+      }
+
+      const upperNarrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.16, 3.8, 12),
+        goldBright
+      );
+      upperNarrow.position.y = finialY + 1.75;
+      chedi.add(upperNarrow);
+
+      const tip = new THREE.Mesh(
+        new THREE.ConeGeometry(0.08, 1.7, 10),
+        goldBright
+      );
+      tip.position.y = finialY + 4.15;
+      chedi.add(tip);
+      wat.add(chedi);
+    }
+
+    const centralChediBase = new THREE.Mesh(
+      new THREE.BoxGeometry(18, 2.2, 220),
+      matPlasterTrim
+    );
+    centralChediBase.position.set(-4, 1.2, -162);
+    centralChediBase.castShadow = true;
+    centralChediBase.receiveShadow = true;
+    wat.add(centralChediBase);
+
+    const centralChediLedge = new THREE.Mesh(
+      new THREE.BoxGeometry(20, 0.35, 222),
+      trimMat
+    );
+    centralChediLedge.position.set(-4, 2.42, -162);
+    wat.add(centralChediLedge);
+
+    addChedi(-4, -252, 5.20);
+    addChedi(-4, -162, 5.20);
+    addChedi(-4, -72, 5.20);
+
+    addHall(0, 72, 34, 38, 8.2);
+
+    const sideHallPositions = [-216, -168, -120, -72, -24, 24, 72, 120, 168, 216];
+    sideHallPositions.forEach((pz) => {
+      addHall(-72, pz, 18, 24, 12.5);
+      addHall(72, pz, 18, 24, 12.5);
+    });
+    [-112, -82, 82, 112].forEach((pz) => {
+      addChedi(-47, pz, 0.42);
+      addChedi(47, pz, 0.42);
+    });
+
+    wat.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    buildingsRoot.add(wat);
+    G.colliders.push({ minX: wx - 44, maxX: wx + 44, minZ: wz - 64, maxZ: wz + 64 });
+  }
+
   buildSuriyatAmarin(ZONE2_X, SURIYAT_Z);
   buildSanphetMahaprasat(ZONE2_X, SANPHET_Z);
+  buildWatPhraSiSanphetGround(-102, -56);
   buildWihanSomdet(ZONE2_X, WIHAN_Z);
 
   const HALL_XZ_SCALE = 1.26;
@@ -1192,34 +1463,300 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
     return hall;
   }
 
-  createThaiHall(-114, -111, 3.8, 10, Math.PI / 2, true, false);
-  createThaiHall(-114, -108, 3.8, 10, Math.PI / 2, true, false);
-  createThaiHall(-88, -110, 3.4, 8, Math.PI / 2, true, false);
-  createThaiHall(-88, -104, 3.4, 8, Math.PI / 2, true, false);
-  createThaiHall(-71, -148, 4.8, 14, 0, true, false);
 
-  const pool3 = new THREE.Mesh(new THREE.BoxGeometry(26 * S, 0.25, 24 * S), matPoolWater);
-  pool3.position.set(-158 * S, GROUND_Y + 0.08, -132 * S);
-  buildingsRoot.add(pool3);
-  createThaiHall(-158, -132, 4.8, 12, Math.PI / 2, true, true);
-  [-172, -162, -152, -142].forEach((tx) => createThaiHall(tx, -154, 3.2, 7.5, Math.PI / 2, true, false));
-  [-144, -124].forEach((tz) => createThaiHall(-138, tz, 3.2, 7.5, 0, true, false));
+  function createBanyongRattanat(bx, bz) {
+    const wx = bx * S;
+    const wz = bz * S;
+    const site = new THREE.Group();
+    site.name = 'BanyongRattanatCompound';
+    site.position.set(wx, 0, wz);
 
-  [-95, -84, -73].forEach((kx) => {
-    createThaiHall(kx, -86, 3.6, 8.5, Math.PI / 2, true, false);
-    createThaiHall(kx, -78, 3.6, 8.5, Math.PI / 2, true, false);
-  });
-  [-136, -128, -120, -112, -104].forEach((sz) => createThaiHall(-71, sz, 3.2, 7.2, 0, true, false));
+    const waterHalfX = 36;
+    const waterHalfZ = 44;
+    const islandHalfX = 27;
+    const islandHalfZ = 35;
+    const islandTopY = GROUND_Y + 0.5;
+    const pondWaterY = 1.5;
+    G.noNatureZones = G.noNatureZones || [];
+    G.bridgeWalks = G.bridgeWalks || [];
+    G.noNatureZones.push({
+      minX: wx - waterHalfX - 1,
+      maxX: wx + waterHalfX + 1,
+      minZ: wz - waterHalfZ - 1,
+      maxZ: wz + waterHalfZ + 1
+    });
+
+    const pondMat = matPoolWater.clone();
+    pondMat.side = THREE.DoubleSide;
+    pondMat.color.set(0x49a8ba);
+    pondMat.roughness = 0.12;
+    pondMat.metalness = 0.38;
+    const pond = new THREE.Mesh(
+      new THREE.PlaneGeometry(waterHalfX * 2, waterHalfZ * 2),
+      pondMat
+    );
+    pond.rotation.x = -Math.PI / 2;
+    pond.position.y = pondWaterY;
+    pond.receiveShadow = true;
+    site.add(pond);
+
+    const rimMat = matPlasterTrim.clone();
+    rimMat.color.set(0xd8cfb8);
+    const rimCapMat = matGold.clone();
+    rimCapMat.color.set(0xb58b4d);
+    const rimY = islandTopY + 0.18;
+
+    [
+      { x: 0, z: waterHalfZ, w: waterHalfX * 2, d: 1.35 },
+      { x: 0, z: -waterHalfZ, w: waterHalfX * 2, d: 1.35 },
+      { x: waterHalfX, z: 0, w: 1.35, d: waterHalfZ * 2 },
+      { x: -waterHalfX, z: 0, w: 1.35, d: waterHalfZ * 2 }
+    ].forEach((rim) => {
+      const lower = new THREE.Mesh(
+        new THREE.BoxGeometry(rim.w, 0.8, rim.d),
+        rimMat
+      );
+      lower.position.set(rim.x, rimY - 0.2, rim.z);
+      lower.castShadow = true;
+      lower.receiveShadow = true;
+      site.add(lower);
+
+      const cap = new THREE.Mesh(
+        new THREE.BoxGeometry(rim.w + 0.25, 0.24, rim.d + 0.25),
+        rimCapMat
+      );
+      cap.position.set(rim.x, rimY + 0.32, rim.z);
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      site.add(cap);
+    });
+
+    const islandShape = new THREE.Shape();
+    islandShape.moveTo(-22, -islandHalfZ);
+    islandShape.lineTo(22, -islandHalfZ);
+    islandShape.lineTo(islandHalfX, -29);
+    islandShape.lineTo(islandHalfX, 29);
+    islandShape.lineTo(22, islandHalfZ);
+    islandShape.lineTo(-22, islandHalfZ);
+    islandShape.lineTo(-islandHalfX, 29);
+    islandShape.lineTo(-islandHalfX, -29);
+    islandShape.closePath();
+
+    const islandGrassMat = new THREE.MeshStandardMaterial({ color: 0x718a43, roughness: 0.96 });
+    const islandSoilMat = new THREE.MeshStandardMaterial({ color: 0x765638, roughness: 0.95 });
+    const island = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(islandShape, { depth: 0.85, bevelEnabled: false }),
+      [islandGrassMat, islandSoilMat]
+    );
+    island.rotation.x = -Math.PI / 2;
+    island.position.y = GROUND_Y - 0.35;
+    island.receiveShadow = true;
+    island.castShadow = true;
+    site.add(island);
+
+    const wallMat = matPlasterTrim.clone();
+    wallMat.color.set(0xe4ddca);
+    const wallCapMat = matGold.clone();
+    wallCapMat.color.set(0xb28b4d);
+    const courtMat = new THREE.MeshStandardMaterial({ color: 0x6d7f45, roughness: 0.94 });
+    const brickMat = new THREE.MeshStandardMaterial({ color: 0x8e573d, roughness: 0.9 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x68432c, roughness: 0.88 });
+    const roofMat = matPavilionRoof.clone();
+    const roofTrimMat = matVermilion.clone();
+    const roofGoldMat = matGoldBright.clone();
+    const bronzeMat = matGold.clone();
+    const banyongRoofStyle = {
+      roof: roofMat,
+      eave: roofTrimMat,
+      ornament: roofGoldMat,
+      gable: matPlaster
+    };
+
+    const courtyard = new THREE.Mesh(
+      new THREE.BoxGeometry(36, 0.07, 26),
+      courtMat
+    );
+    courtyard.position.set(0, islandTopY + 0.035, -12);
+    courtyard.receiveShadow = true;
+    site.add(courtyard);
+
+    const frontPath = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.08, 36), brickMat);
+    frontPath.position.set(0, islandTopY + 0.07, 14);
+    frontPath.receiveShadow = true;
+    site.add(frontPath);
+
+    function addWallX(x1, x2, z) {
+      const length = x2 - x1;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(length, 2.15, 1.1), wallMat);
+      wall.position.set((x1 + x2) * 0.5, islandTopY + 1.075, z);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      site.add(wall);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(length + 0.2, 0.2, 1.35), wallCapMat);
+      cap.position.set((x1 + x2) * 0.5, islandTopY + 2.22, z);
+      site.add(cap);
+    }
+
+    function addWallZ(x, z1, z2) {
+      const length = z2 - z1;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.15, length), wallMat);
+      wall.position.set(x, islandTopY + 1.075, (z1 + z2) * 0.5);
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      site.add(wall);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.2, length + 0.2), wallCapMat);
+      cap.position.set(x, islandTopY + 2.22, (z1 + z2) * 0.5);
+      site.add(cap);
+    }
+
+    addWallX(-24, 24, -32);
+    addWallX(-24, -5.4, 32);
+    addWallX(5.4, 24, 32);
+    addWallZ(-24, -32, -3.2);
+    addWallZ(-24, 3.2, 32);
+    addWallZ(24, -32, -3.2);
+    addWallZ(24, 3.2, 32);
+
+    const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.9, 1.25), wallMat);
+    gateBeam.position.set(0, islandTopY + 3.65, 32);
+    site.add(gateBeam);
+    [-5.2, 5.2].forEach((x) => {
+      const gateBase = createSteppedBase(3.2, 3.2, 0.75, x, 0, islandTopY);
+      site.add(gateBase);
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.4, 2.5), wallMat);
+      tower.position.set(x, islandTopY + 2.45, 32);
+      tower.castShadow = true;
+      site.add(tower);
+      const roof = createGableRoofBlock(3.4, 3.4, 2.2, roofMat);
+      roof.position.set(x, islandTopY + 4.1, 32);
+      site.add(roof);
+    });
+
+    const hall = new THREE.Group();
+    hall.name = 'BanyongRattanatHall';
+    hall.position.set(0, islandTopY, -12);
+    hall.add(createSteppedBase(18, 20, 2.4));
+
+    const bodyMat = matPlaster.clone();
+    bodyMat.color.set(0xe6d9bf);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(13, 4.2, 15), bodyMat);
+    body.position.y = 4.5;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    hall.add(body);
+
+    const plinthTrim = new THREE.Mesh(new THREE.BoxGeometry(14, 0.35, 16), wallCapMat);
+    plinthTrim.position.y = 2.55;
+    hall.add(plinthTrim);
+
+    [-5, 0, 5].forEach((z) => {
+      [-6.5, 6.5].forEach((x) => {
+        const column = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 3.8, 10), bronzeMat);
+        column.position.set(x, 4.3, z);
+        hall.add(column);
+      });
+    });
+
+    [-3.6, 3.6].forEach((x) => {
+      const window = createPrasatWindow(false);
+      window.position.set(x, 3.1, 7.55);
+      hall.add(window);
+    });
+    const frontDoor = createPrasatWindow(true);
+    frontDoor.position.set(0, 2.8, 7.58);
+    hall.add(frontDoor);
+
+    [-4.5, 0, 4.5].forEach((z) => {
+      [-6.55, 6.55].forEach((x) => {
+        const window = createPrasatWindow(false);
+        window.position.set(x, 3.1, z);
+        window.rotation.y = x < 0 ? -Math.PI / 2 : Math.PI / 2;
+        hall.add(window);
+      });
+    });
+
+    const hallStair = createGroundStaircase(2.75);
+    hallStair.position.set(0, 2.4, 9.5);
+    hall.add(hallStair);
+
+    const roofBaseY = 6.45;
+    const lowerRoof = createSlopedGableRoof(8.2, 18, 4.2, 0.3, banyongRoofStyle);
+    lowerRoof.position.y = roofBaseY;
+    hall.add(lowerRoof);
+    const middleRoof = createSlopedGableRoof(7.0, 15.5, 4.0, 0.28, banyongRoofStyle);
+    middleRoof.position.y = roofBaseY + 1.1;
+    hall.add(middleRoof);
+    const upperRoof = createSlopedGableRoof(5.5, 12, 4.2, 0.26, banyongRoofStyle);
+    upperRoof.position.y = roofBaseY + 2.2;
+    hall.add(upperRoof);
+    const crossRoof = createSlopedGableRoof(6.6, 14, 3.8, 0.24, banyongRoofStyle);
+    crossRoof.rotation.y = Math.PI / 2;
+    crossRoof.position.y = roofBaseY + 1.4;
+    hall.add(crossRoof);
+
+    const mainSpire = createSpireTower(0.7);
+    mainSpire.position.set(0, roofBaseY + 3.4, 0);
+    hall.add(mainSpire);
+
+    hall.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    site.add(hall);
+
+    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x513a27, roughness: 0.93 });
+    const treeLeafMat = new THREE.MeshStandardMaterial({ color: 0x426631, roughness: 0.9 });
+    const trunkGeo = new THREE.CylinderGeometry(0.3, 0.48, 5.2, 7);
+    const crownGeo = new THREE.DodecahedronGeometry(3.4, 1);
+    [[-19, -5], [-19, 16], [19, 2], [19, 27]].forEach(([x, z]) => {
+      const tree = new THREE.Group();
+      tree.position.set(x, islandTopY, z);
+      const trunk = new THREE.Mesh(trunkGeo, treeTrunkMat);
+      trunk.position.y = 2.6;
+      trunk.castShadow = true;
+      tree.add(trunk);
+      const crown = new THREE.Mesh(crownGeo, treeLeafMat);
+      crown.position.y = 6.1;
+      crown.scale.set(1, 0.95, 1.05);
+      crown.castShadow = true;
+      tree.add(crown);
+      site.add(tree);
+    });
+
+    buildingsRoot.add(site);
+    G.colliders.push({
+      minX: wx - 8,
+      maxX: wx + 8,
+      minZ: wz - 22,
+      maxZ: wz - 2
+    });
+
+    const baseIsWaterAt = G.isWaterAt;
+    G.isWaterAt = function (x, z, margin = 0) {
+      if (baseIsWaterAt && baseIsWaterAt(x, z, margin)) return true;
+      const offsetX = Math.abs(x - wx);
+      const offsetZ = Math.abs(z - wz);
+      if (offsetX <= islandHalfX && offsetZ <= islandHalfZ) return false;
+      const padding = Math.max(0, margin) * S;
+      return offsetX <= waterHalfX + padding && offsetZ <= waterHalfZ + padding;
+    };
+
+    return islandTopY;
+  }
+
+  const banyongIslandTop = createBanyongRattanat(-158, -132);
 
   const pool5 = new THREE.Mesh(new THREE.BoxGeometry(36 * S, 0.25, 8 * S), matPoolWater);
   pool5.position.set(-156 * S, GROUND_Y + 0.08, -81 * S);
   buildingsRoot.add(pool5);
-  createThaiHall(-152, -93, 3.5, 9, Math.PI / 2, true, false);
 
   const pool6 = new THREE.Mesh(new THREE.BoxGeometry(18 * S, 0.25, 14 * S), matPoolWater);
   pool6.position.set(-166 * S, GROUND_Y + 0.08, -62 * S);
   buildingsRoot.add(pool6);
-  createThaiHall(-166, -48, 3.8, 10, Math.PI / 2, true, false);
 
   function createChedi(bx, bz, scale = 1.0) {
     const chedi = new THREE.Group();
@@ -1242,10 +1779,6 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
     buildingsRoot.add(chedi);
   }
 
-  [-116, -104, -92].forEach((cx) => createChedi(cx, -58, 1.15));
-  createThaiHall(-76, -58, 6.4, 16, Math.PI / 2, true, false);
-  createThaiHall(-130, -58, 5.4, 13, Math.PI / 2, true, false);
-
   function createCloisterGallery(bx1, bz1, bx2, bz2) {
     const x1 = bx1 * S, z1 = bz1 * S, x2 = bx2 * S, z2 = bz2 * S;
     const len = Math.hypot(x2 - x1, z2 - z1);
@@ -1265,18 +1798,6 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
     gal.add(roofMesh);
     buildingsRoot.add(gal);
   }
-
-  createCloisterGallery(-138, -64, -68, -64);
-  createCloisterGallery(-138, -52, -68, -52);
-  createCloisterGallery(-138, -64, -138, -52);
-  createCloisterGallery(-68, -64, -68, -52);
-
-  [-144, -132, -120, -108, -96, -84, -72, -61].forEach((jx) => {
-    createChedi(jx, -69, 0.45);
-    createChedi(jx, -46, 0.45);
-  });
-  createThaiHall(-145, -58, 3.6, 12, 0, true, false);
-  createThaiHall(-61, -58, 3.6, 12, 0, true, false);
 
   function buildPalaceWallOrnamentLine(bx1, bz1, bx2, bz2, spacing = 3.2) {
     const x1 = bx1 * S, z1 = bz1 * S, x2 = bx2 * S, z2 = bz2 * S;
@@ -1304,27 +1825,6 @@ window.AyutthayaGame.modules.buildBuildings = function (G) {
 
   buildPalaceWallOrnamentLine(-178, -42, -36, -42, 3.5);
   buildPalaceWallOrnamentLine(-178, -164, -178, -42, 3.5);
-
-  [
-    { x: 52, z: -102, scale: 1.15 },
-    { x: 35, z: -132, scale: 1.0 }
-  ].forEach((p) => {
-    const wx = p.x * S, wz = p.z * S;
-    if (G.isWaterAt && G.isWaterAt(wx, wz, 8)) return;
-    const prang = new THREE.Group();
-    prang.position.set(wx, GROUND_Y, wz);
-    prang.scale.set(p.scale * 1.24, p.scale * 1.38, p.scale * 1.24);
-    const pBase = new THREE.Mesh(new THREE.BoxGeometry(12, 5, 12), matPlasterTrim);
-    pBase.position.y = 2.5;
-    pBase.castShadow = true;
-    prang.add(pBase);
-
-    const pTower = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 4.5, 18, 12), matPlaster);
-    pTower.position.y = 13.5;
-    pTower.castShadow = true;
-    prang.add(pTower);
-    buildingsRoot.add(prang);
-  });
 
   return buildingsRoot;
 };

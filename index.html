@@ -89,16 +89,6 @@
       font-size: 13px; font-weight: 600; color: #ffffff;
       white-space: nowrap;
     }
-    .wheel-toggle-btn {
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: #ffffff; border-radius: 999px;
-      padding: 5px 10px; font-family: 'Prompt', sans-serif;
-      font-size: 11px; font-weight: 600; cursor: pointer;
-      transition: background 0.2s ease;
-    }
-    .wheel-toggle-btn:hover { background: rgba(255, 255, 255, 0.28); }
-
     .top-controls {
       position: fixed; top: 16px; right: 16px; z-index: 10;
       display: flex; gap: 10px;
@@ -170,7 +160,6 @@
       <div class="wheel-center-dot"></div>
     </div>
     <div class="wheel-weather-label" id="wheel-weather-text">อากาศแจ่มใส</div>
-    <button id="btn-toggle-daynight" class="wheel-toggle-btn" title="สลับกลางวัน / กลางคืน">สลับเวลา</button>
   </div>
 
   <div class="top-controls">
@@ -180,7 +169,6 @@
   <div class="nav-dock">
     <button class="nav-btn active" data-view="palace">🏛️ พระราชวังโบราณ (3 พระที่นั่ง)</button>
     <button class="nav-btn" data-view="aerial">🗺️ มุมสูงทั่วเกาะเมืองอยุธยา</button>
-    <button class="nav-btn" data-view="mahathat">🛕 บึงพระราม & วัดมหาธาตุ</button>
     <button class="nav-btn" data-view="chantarakasem">🌺 วังหน้า (จันทรเกษม)</button>
     <button class="nav-btn" data-view="confluence">⛵ สามแยกเจ้าพระยา-ป่าสัก</button>
     <button class="nav-btn" data-view="village">🏘️ หมู่บ้านเรือนไทยริมน้ำ</button>
@@ -198,11 +186,12 @@
     };
   </script>
 
-  <!-- โหลดโมดูลฉากทั้ง 6 ส่วนตามลำดับต้นฉบับ -->
+  <!-- โหลดโมดูลฉากตามลำดับที่ต้องพึ่งพา -->
   <script src="js/map.js"></script>
   <script src="js/cityWall.js"></script>
   <script src="js/buildings.js"></script>
   <script src="js/riversideVillage.js"></script>
+  <script src="js/riversideCommunity.js"></script>
   <script src="js/nature.js"></script>
   <script src="js/characters.js"></script>
 
@@ -227,7 +216,7 @@
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -406,6 +395,11 @@
         if (vGroup) scene.add(vGroup);
         if (vRes && vRes.focusPoint) G.villageFocusPoint = vRes.focusPoint;
       }
+      if (G.modules && typeof G.modules.buildRiversideCommunity === 'function') {
+        const communityRes = G.modules.buildRiversideCommunity(G);
+        const communityGroup = communityRes && communityRes.group ? communityRes.group : communityRes;
+        if (communityGroup) scene.add(communityGroup);
+      }
       if (G.modules && typeof G.modules.buildNature === 'function') {
         const nGroup = G.modules.buildNature(G);
         if (nGroup) scene.add(nGroup);
@@ -435,7 +429,6 @@
       rainPoints.visible = false;
       scene.add(rainPoints);
 
-      const HALF_DAY_SEC = 120;
       const FULL_DAY_SEC = 240;
       const RAIN_ROLL_INTERVAL = 300;
 
@@ -446,8 +439,6 @@
 
       const wheelRotator = document.getElementById('wheel-rotator');
       const wheelWeatherText = document.getElementById('wheel-weather-text');
-      const btnToggleDayNight = document.getElementById('btn-toggle-daynight');
-
       const WEATHER_LABELS = {
         clear: 'อากาศแจ่มใส',
         rain: 'ฝนตก',
@@ -460,12 +451,6 @@
         else if (r < 0.8) weatherState = 'rain';
         else weatherState = 'heavy';
         if (wheelWeatherText) wheelWeatherText.textContent = WEATHER_LABELS[weatherState];
-      }
-
-      if (btnToggleDayNight) {
-        btnToggleDayNight.addEventListener('click', () => {
-          dayCycleTimer = dayCycleTimer < HALF_DAY_SEC ? HALF_DAY_SEC : 0;
-        });
       }
 
       const curFogColor = new THREE.Color(0xd2c2d6);
@@ -632,10 +617,6 @@
           pos: new THREE.Vector3(0, 540, 480),
           target: new THREE.Vector3(0, 0, -20)
         },
-        mahathat: {
-          pos: new THREE.Vector3(52 * S + 70, 52, -102 * S + 80),
-          target: new THREE.Vector3(52 * S, 10, -102 * S)
-        },
         chantarakasem: {
           pos: new THREE.Vector3(185 * S + 75, 50, -275 * S + 85),
           target: new THREE.Vector3(185 * S, 8, -275 * S)
@@ -685,7 +666,7 @@
           if (G.isWalkMode && G.player) {
             camAnim = null;
             camera.position.set(G.player.position.x + 16, G.player.position.y + 8, G.player.position.z + 16);
-            controls.target.set(G.player.position.x, G.player.position.y + 2.2, G.player.position.z);
+            controls.target.set(G.player.position.x, G.GROUND_Y + 2.2, G.player.position.z);
           }
         });
       }

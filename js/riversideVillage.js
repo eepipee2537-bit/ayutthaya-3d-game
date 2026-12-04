@@ -25,14 +25,24 @@ window.AyutthayaGame.modules.buildRiversideVillage = function (G) {
   function isExactLand(wx, wz) {
     const bx = wx / S;
     const bz = wz / S;
+    if (bx < -220 || bx > 180 || bz < -210 || bz > 190) return false;
     if (bx >= -186 && bx <= -30 && bz >= -168 && bz <= -36) return false;
+    if (G.isNearCityWall && G.isNearCityWall(wx, wz, 10)) return false;
+    if (Array.isArray(G.colliders) &&
+        G.colliders.some((c) => {
+          if (typeof c.radius === 'number') {
+            return Math.hypot(wx - c.x, wz - c.z) < c.radius * S + 10;
+          }
+          return wx > c.minX - 12 && wx < c.maxX + 12 &&
+            wz > c.minZ - 12 && wz < c.maxZ + 12;
+        })) return false;
     if (G.isWaterAt && G.isWaterAt(wx, wz, 2.2)) return false;
     return true;
   }
 
   function findLocalLandPoint(baseX, baseZ) {
     if (isExactLand(baseX, baseZ)) return { x: baseX, z: baseZ };
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 20; i++) {
       const ang = i * 0.65;
       const rad = (1.2 + i * 0.45) * S;
       const tx = baseX + Math.cos(ang) * rad;
@@ -44,6 +54,7 @@ window.AyutthayaGame.modules.buildRiversideVillage = function (G) {
 
   function createThaiHouse(x, z, rotY = 0, scale = 1.0, idx = 0) {
     const house = new THREE.Group();
+    const isDetailed = idx < 90;
     house.position.set(x, GROUND_Y, z);
     house.rotation.y = rotY;
     house.scale.setScalar(scale);
@@ -109,7 +120,7 @@ window.AyutthayaGame.modules.buildRiversideVillage = function (G) {
 
     const winFrameGeo = new THREE.BoxGeometry(0.16, 1.15, 1.05);
     const winLeafGeo = new THREE.BoxGeometry(0.1, 0.96, 0.44);
-    [-1, 1].forEach((side) => {
+    if (isDetailed) [-1, 1].forEach((side) => {
       [-1.65, 1.65].forEach((wz, wIdx) => {
         const wx = side * (w * 0.5 + 0.04);
         const wy = floorY + 0.18 + 1.35;
@@ -138,6 +149,17 @@ window.AyutthayaGame.modules.buildRiversideVillage = function (G) {
     doorPanel.position.set(0, floorY + 0.18 + 0.9, d * 0.5 + 0.08);
     house.add(doorPanel);
 
+    if (isDetailed) [-1.85, 1.85].forEach((wx) => {
+      const shutter = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.28, 0.12), trimMat);
+      shutter.position.set(wx, floorY + 1.45, d * 0.5 + 0.10);
+      shutter.castShadow = true;
+      house.add(shutter);
+
+      const shutterPanel = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.86, 0.14), darkWoodMat);
+      shutterPanel.position.set(wx, floorY + 1.45, d * 0.5 + 0.16);
+      house.add(shutterPanel);
+    });
+
     const porchW = w * 0.92;
     const porchD = 2.4;
     const porchZ = d * 0.5 + porchD * 0.5;
@@ -146,6 +168,12 @@ window.AyutthayaGame.modules.buildRiversideVillage = function (G) {
     porch.castShadow = true;
     porch.receiveShadow = true;
     house.add(porch);
+
+    [-porchW * 0.42, porchW * 0.42].forEach((px) => {
+      const porchPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.25, 0.16), darkWoodMat);
+      porchPost.position.set(px, floorY + 0.55, porchZ + porchD * 0.42);
+      house.add(porchPost);
+    });
 
     const railTopGeo = new THREE.BoxGeometry(0.14, 0.12, porchD * 0.88);
     const railPostGeo = new THREE.BoxGeometry(0.16, 0.95, 0.16);
@@ -236,40 +264,60 @@ window.AyutthayaGame.modules.buildRiversideVillage = function (G) {
       house.add(bush);
     }
 
+    house.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = isDetailed;
+        child.receiveShadow = isDetailed;
+      }
+    });
     group.add(house);
+    const clearance = 10 * scale + 3;
+    G.noNatureZones.push({
+      minX: x - clearance,
+      maxX: x + clearance,
+      minZ: z - clearance,
+      maxZ: z + clearance
+    });
 
-    if (G.colliders) {
-      G.colliders.push({
-        x: x,
-        z: z,
-        radius: 4.2 * scale
-      });
-    }
   }
 
   const targetCircleSpots = [
-    [118, 82],  [136, 78],  [154, 75],  [172, 74],  [188, 76],
-    [114, 98],  [132, 94],  [150, 92],  [168, 92],  [186, 94],
-    [116, 114], [134, 112], [152, 110], [170, 110], [188, 112],
-    [122, 130], [140, 128], [158, 128], [176, 128], [192, 130],
-    [130, 146], [148, 144], [166, 144], [182, 144], [146, 64]
+    
   ];
 
   let focusPoint = { x: 154 * S, y: GROUND_Y, z: 105 * S };
   let placedCount = 0;
+  const simplifyHousing = true;
 
-  targetCircleSpots.forEach(([bx, bz], idx) => {
+  const houseCandidates = [];
+  const random = (seed) => {
+    const x = Math.sin(seed * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+
+  const placedSites = [];
+  for (let attempt = 0; attempt < 5000 && placedCount < 300; attempt++) {
+    const idx = houseCandidates.length;
+    const bx = -220 + random(attempt * 7 + 11) * 400;
+    const bz = -210 + random(attempt * 13 + 17) * 400;
+    if (placedSites.some((site) => Math.hypot((bx - site.x) * S, (bz - site.z) * S) < 11 * S)) continue;
+
+    houseCandidates.push([bx, bz]);
     const safe = findLocalLandPoint(bx * S, bz * S);
-    if (safe) {
-      const sc = 0.9 + (idx % 3) * 0.1;
-      const rot = ((idx * 1.15) % (Math.PI * 2));
-      createThaiHouse(safe.x, safe.z, rot, sc, idx);
-      if (placedCount === 12) {
-        focusPoint = { x: safe.x, y: GROUND_Y, z: safe.z };
-      }
-      placedCount++;
+    if (!safe) continue;
+
+    if (placedSites.some((site) => Math.hypot(safe.x - site.x, safe.z - site.z) < 8)) continue;
+
+    const sc = 0.82 + random(idx * 7 + 3) * 0.36;
+    const rot = random(idx * 11 + 5) * Math.PI * 2;
+    createThaiHouse(safe.x, safe.z, rot, sc, idx);
+    placedSites.push({ x: safe.x, z: safe.z });
+
+    if (placedCount === 12) {
+      focusPoint = { x: safe.x, y: GROUND_Y, z: safe.z };
     }
-  });
+    placedCount++;
+  }
 
   G.villageFocusPoint = focusPoint;
   return { group, focusPoint };

@@ -10,7 +10,13 @@ window.AyutthayaGame.modules.buildMap = function (G) {
   const { THREE } = G;
   const S = G.MAP_SCALE || 2.0;
   const GROUND_Y = 1.2;
-  const WATER_Y = -1.6;
+  const WATER_Y = -3.8;
+  const WALL_SEGMENT_OVERLAP = 0.85;
+  const ROYAL_GATE_OPENING_WIDTH = 3.2;
+  const ROYAL_GATE_PILLAR_WIDTH = 0.68;
+  const ROYAL_GATE_STEP_EXTRA_WIDTH = 1.4;
+  const ROYAL_GATE_FOOTPRINT_HALF_WIDTH =
+    (ROYAL_GATE_OPENING_WIDTH + ROYAL_GATE_PILLAR_WIDTH * 4.4 + ROYAL_GATE_STEP_EXTRA_WIDTH) / 2;
   G.GROUND_Y = GROUND_Y;
   G.WATER_Y = WATER_Y;
   G.wallWalks = [];
@@ -68,6 +74,7 @@ window.AyutthayaGame.modules.buildMap = function (G) {
       ]
     }
   ];
+  G.riverPaths = rivers;
 
   function distToSegment(px, pz, x1, z1, x2, z2) {
     const dx = x2 - x1;
@@ -111,6 +118,34 @@ window.AyutthayaGame.modules.buildMap = function (G) {
       getRiverFactor(bx, bz + margin) > 0.05 ||
       getRiverFactor(bx, bz - margin) > 0.05
     );
+  };
+
+  function getTerrainHeightAtBase(bx, bz, riverF = getRiverFactor(bx, bz)) {
+    const inPalaceCompound = (bx >= -188 && bx <= -30 && bz >= -168 && bz <= -36);
+    const inIslandFlat = (bx >= -255 && bx <= 215 && bz >= -205 && bz <= 255);
+    const flatness = (inPalaceCompound || inIslandFlat) ? 0 : 1;
+    const undulation = (Math.sin(bx * 0.035) * Math.cos(bz * 0.035) * 0.35 +
+                        Math.sin(bx * 0.09 + bz * 0.07) * 0.12) * flatness;
+
+    if (riverF > 0 && !inPalaceCompound) {
+      const smoothDepth = riverF * riverF * (3 - 2 * riverF);
+      return (GROUND_Y + undulation) * (1 - smoothDepth) - 11.5 * smoothDepth;
+    }
+    return inPalaceCompound ? GROUND_Y : GROUND_Y + undulation;
+  }
+
+  G.getTerrainHeight = function (wx, wz) {
+    const bx = wx / S;
+    const bz = wz / S;
+    const pondDx = (bx + 158) / 36;
+    const pondDz = (bz + 132) / 44;
+    const pondRadius = pondDx * pondDx + pondDz * pondDz;
+    if (pondRadius < 1) {
+      const islandX = Math.abs(bx + 158) / 27;
+      const islandZ = Math.abs(bz + 132) / 35;
+      if (islandX * islandX + islandZ * islandZ >= 1) return WATER_Y - 1.2;
+    }
+    return getTerrainHeightAtBase(bx, bz);
   };
 
   function createRealisticGrassSet() {
@@ -205,19 +240,7 @@ window.AyutthayaGame.modules.buildMap = function (G) {
 
     const riverF = getRiverFactor(bx, bz);
     const inPalaceCompound = (bx >= -188 && bx <= -30 && bz >= -168 && bz <= -36);
-    const inIslandFlat = (bx >= -255 && bx <= 215 && bz >= -205 && bz <= 255);
-    const flatness = (inPalaceCompound || inIslandFlat) ? 0 : 1;
-    const undulation = (Math.sin(bx * 0.035) * Math.cos(bz * 0.035) * 0.35 +
-                        Math.sin(bx * 0.09 + bz * 0.07) * 0.12) * flatness;
-
-    let height = GROUND_Y + undulation;
-    if (riverF > 0 && !inPalaceCompound) {
-      const smoothDepth = riverF * riverF * (3 - 2 * riverF);
-      height = (GROUND_Y + undulation) * (1 - smoothDepth) - 11.5 * smoothDepth;
-    } else if (inPalaceCompound) {
-      height = GROUND_Y;
-    }
-    posAttr.setY(i, height);
+    posAttr.setY(i, getTerrainHeightAtBase(bx, bz, riverF));
 
     if (riverF > 0.45 && !inPalaceCompound) {
       tmpCol.copy(colRiverBank).lerp(colRiverBed, (riverF - 0.45) / 0.55);
@@ -289,6 +312,8 @@ window.AyutthayaGame.modules.buildMap = function (G) {
   }
 
   const brickSet = createBrickWalkwaySet();
+  G.palaceBrickPaths = G.palaceBrickPaths || [];
+
   function addBrickPath(bx1, bz1, bx2, bz2, width = 2.6) {
     const x1 = bx1 * S, z1 = bz1 * S;
     const x2 = bx2 * S, z2 = bz2 * S;
@@ -316,14 +341,41 @@ window.AyutthayaGame.modules.buildMap = function (G) {
     mesh.position.set(midX, GROUND_Y + 0.04, midZ);
     mesh.receiveShadow = true;
     mapGroup.add(mesh);
+
+    G.palaceBrickPaths.push({
+      x1, z1, x2, z2,
+      width: width * S,
+      isBridge: false
+    });
+
   }
 
-  addBrickPath(-102, -162, -102, -74, 2.4);
-  addBrickPath(-124, -111, -65, -111, 2.2);
-  addBrickPath(-124, -85, -65, -85, 2.0);
-  addBrickPath(-76, -162, -76, -74, 1.8);
-  addBrickPath(-158, -162, -158, -42, 1.6);
-  addBrickPath(-150, -70, -57, -70, 2.2);
+  // Main ceremonial routes through the palace compound.
+  addBrickPath(-158, -162, -158, -42, 2.4);
+  addBrickPath(-102, -162, -102, -42, 3.0);
+  addBrickPath(-76, -162, -76, -42, 2.4);
+
+  // East-west roads align with the palace gates and internal courtyards.
+  addBrickPath(-178, -134, -37, -134, 2.6);
+  addBrickPath(-178, -104, -37, -104, 2.8);
+  addBrickPath(-178, -86, -37, -86, 2.6);
+  addBrickPath(-178, -70, -37, -70, 2.8);
+
+  // Cross-links connect the three palace zones and their side gates.
+  addBrickPath(-158, -162, -158, -134, 2.2);
+  addBrickPath(-158, -134, -102, -134, 2.4);
+  addBrickPath(-102, -134, -76, -134, 2.2);
+  addBrickPath(-76, -134, -76, -42, 2.2);
+
+  addBrickPath(-134, -104, -134, -86, 2.0);
+  addBrickPath(-134, -86, -65, -86, 2.2);
+  addBrickPath(-65, -98, -65, -56, 2.0);
+
+  // Gate approach roads continue the palace axes through the inner wall.
+  addBrickPath(-158, -162, -158, -104, 2.2);
+  addBrickPath(-158, -104, -158, -70, 2.2);
+  addBrickPath(-65, -162, -65, -134, 2.2);
+  addBrickPath(-65, -134, -65, -56, 2.2);
 
   function createRealisticWaterSet() {
     const s = 256;
@@ -457,13 +509,13 @@ window.AyutthayaGame.modules.buildMap = function (G) {
     gate.scale.setScalar(scale);
 
     const footingH = 1.2;
-    const openW = 3.2;
+    const openW = ROYAL_GATE_OPENING_WIDTH;
     const openH = 4.2;
-    const pillarColW = 0.68;
+    const pillarColW = ROYAL_GATE_PILLAR_WIDTH;
     const gateTotalW = openW + pillarColW * 4.4;
 
     for (let b = 0; b < 3; b++) {
-      const bw = gateTotalW + 1.4 - b * 0.42;
+      const bw = gateTotalW + ROYAL_GATE_STEP_EXTRA_WIDTH - b * 0.42;
       const bd = 2.6 - b * 0.25;
       const bh = 0.34;
       const stepBase = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), trimMat);
@@ -568,7 +620,7 @@ window.AyutthayaGame.modules.buildMap = function (G) {
     const rawLen = Math.hypot(dx, dz);
     if (rawLen < 0.2) return;
 
-    const overlap = 0.85;
+    const overlap = WALL_SEGMENT_OVERLAP;
     const ux = dx / rawLen;
     const uz = dz / rawLen;
     const sx1 = x1 - ux * overlap;
@@ -621,7 +673,7 @@ window.AyutthayaGame.modules.buildMap = function (G) {
 
       let cur = minX;
       for (const [gx, , , sc = 1.0] of sorted) {
-        const gap = 1.08 * sc;
+        const gap = (ROYAL_GATE_FOOTPRINT_HALF_WIDTH * sc + WALL_SEGMENT_OVERLAP + 0.15) / S;
         const segEnd = gx - gap;
         if (segEnd - cur > 0.25) {
           createRedGuideWall(cur, z, segEnd, z, height, isOuter);
@@ -641,7 +693,7 @@ window.AyutthayaGame.modules.buildMap = function (G) {
 
       let cur = minZ;
       for (const [, gz, , sc = 1.0] of sorted) {
-        const gap = 1.08 * sc;
+        const gap = (ROYAL_GATE_FOOTPRINT_HALF_WIDTH * sc + WALL_SEGMENT_OVERLAP + 0.15) / S;
         const segEnd = gz - gap;
         if (segEnd - cur > 0.25) {
           createRedGuideWall(x, cur, x, segEnd, height, isOuter);
